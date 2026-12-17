@@ -52,8 +52,8 @@ jobs:
       - name: Run RAG evaluation benchmark
         run: npm run eval:rag
 
-      - name: Install Playwright Chromium
-        run: npx playwright install chromium
+      - name: Install Playwright Chromium & OS deps
+        run: npx playwright install --with-deps chromium
 
       - name: Run Playwright E2E suite (Web + MV3 Extension Shadow DOM)
         env:

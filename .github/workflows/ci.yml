@@ -19,10 +19,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
 
       - name: Install dependencies
@@ -32,6 +32,12 @@ jobs:
         run: npm run lint
 
       - name: Run Auth & session test suite
+        env:
+          MINDSPACE_AUTH_SECRET: ci-test-auth-secret-minimum-32-chars-ok
+          MINDSPACE_TOKEN_SECRET: ci-test-token-secret-minimum-32-chars-ok
+          GOOGLE_CLIENT_ID: ci-test-client-id.apps.googleusercontent.com
+          GOOGLE_CLIENT_SECRET: ci-test-client-secret-placeholder
+          GOOGLE_REDIRECT_URI: http://localhost:8080/api/google/oauth-callback
         run: npm run test:auth
 
       - name: Run PDF standard font test suite
@@ -108,10 +114,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Run npm audit check
         run: npm audit --audit-level=high || true
