@@ -1,0 +1,61 @@
+name: MindSpace v2.5 Monorepo CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: platform-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mindspace-platform
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mindspace-platform/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & build all packages and apps
+        run: npm run build
+
+      - name: Run shared, API, extension & web test suites
+        env:
+          MINDSPACE_INMEMORY_ONLY: "1"
+        run: |
+          npm --workspace=@mindspace/shared test
+          npm --workspace=@mindspace/api test
+          npm --workspace=@mindspace/extension test
+          npm --workspace=@mindspace/web test
+
+      - name: Security & secret leak audit
+        run: |
+          test -z "$(git ls-files '.env' '.env.local' 'mindspace-platform/.env' 'mindspace-platform/.env.local')"
+          ! grep -rnE "gsk_[A-Za-z0-9]{20,}|npg_[A-Za-z0-9]{8,}|gQAAAAAA[A-Za-z0-9]{10,}" apps/api/dist apps/extension/dist apps/web/.next packages/shared/dist
+
+      - name: Run RAG evaluation benchmark
+        run: npm run eval:rag
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Run Playwright E2E suite (Web + MV3 Extension Shadow DOM)
+        env:
+          MINDSPACE_INMEMORY_ONLY: "1"
+        run: npx playwright test

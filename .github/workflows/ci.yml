@@ -79,12 +79,14 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-          cache-dependency-path: apps/api/requirements.txt
+          cache-dependency-path: |
+            apps/api/requirements.txt
+            apps/api/mas/requirements_mas.txt
 
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r apps/api/requirements.txt pytest pytest-asyncio pytest-subtests
+          pip install -r apps/api/requirements.txt -r apps/api/mas/requirements_mas.txt pytest pytest-asyncio pytest-subtests
 
       - name: Run database migrations check
         env:
@@ -116,4 +118,5 @@ jobs:
 
       - name: Check for unredacted secrets & conflict markers
         run: |
-          ! grep -rnw . -e '<<<<<<<' -e '>>>>>>>' --exclude-dir={.git,node_modules,.venv,.venv312}
+          test -z "$(git ls-files .env .env.local '*.env')"
+          ! git grep -nE '^(<{7}|>{7}) ' -- ':!.github/workflows'
