@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { getAppBaseUrl } from "@/lib/env";
 import { disconnectGoogleAccount, getGoogleAuthUrl, getGoogleStatus } from "@/lib/google.functions";
 import { GOOGLE_SERVICE_CAPABILITIES } from "@/lib/google/capabilities";
 import type { GoogleConnectionStatus } from "@/lib/google/types";
@@ -50,9 +51,12 @@ export function ConnectedServices({
   const fetchAuthUrl = useServerFn(getGoogleAuthUrl);
   const disconnect = useServerFn(disconnectGoogleAccount);
 
-  const [status, setStatus] = useState<GoogleConnectionStatus | null>(null);
+  const [status, setStatus] = useState<
+    (GoogleConnectionStatus & { simulationMode?: boolean; configured?: boolean }) | null
+  >(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [infoBanner, setInfoBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,9 +64,17 @@ export function ConnectedServices({
     setNotice(readGoogleNotice());
     clearGoogleNotice();
     const refresh = () => {
-      void fetchStatus({})
-        .then(setStatus)
-        .catch(() => setStatus({ connected: false }));
+      void fetch(`${getAppBaseUrl()}/api/google/oauth-callback?action=status&userId=local-user`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then(async (data) => {
+          if (data) {
+            setStatus(data);
+            return;
+          }
+          const fallback = await fetchStatus({});
+          setStatus(fallback);
+        })
+        .catch(() => setStatus({ connected: false, simulationMode: true, configured: false }));
     };
     refresh();
 
@@ -80,11 +92,38 @@ export function ConnectedServices({
   async function connect() {
     setLoading(true);
     setError(null);
+    setInfoBanner(null);
     try {
+      const checkRes = await fetch(
+        `${getAppBaseUrl()}/api/google/oauth-callback?action=url&userId=local-user&email=${encodeURIComponent(userEmail || "")}`,
+      );
+      if (checkRes.ok) {
+        const data = (await checkRes.json()) as {
+          url?: string | null;
+          simulationMode?: boolean;
+          message?: string;
+        };
+        if (data.simulationMode || !data.url) {
+          setInfoBanner(
+            data.message ||
+              "Local Simulation Mode active — all 14 Google Workspace actions work without Google Cloud credentials.",
+          );
+          return;
+        }
+        if (
+          typeof chrome !== "undefined" &&
+          chrome.tabs &&
+          typeof chrome.tabs.create === "function"
+        ) {
+          chrome.tabs.create({ url: data.url });
+        } else {
+          window.open(data.url, "_blank");
+        }
+        return;
+      }
+
       const { url } = await fetchAuthUrl({});
-      if (typeof chrome !== "undefined" && chrome.tabs && typeof chrome.tabs.create === "function") {
-        chrome.tabs.create({ url });
-      } else {
+      if (url) {
         window.open(url, "_blank");
       }
     } catch (cause) {
@@ -132,15 +171,19 @@ export function ConnectedServices({
         )}
       </div>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">
-        Google Sign-In lets the Gmail, Calendar, Drive, and 11 other Google adapters access your
-        account with least-privilege scopes. Account linking enforces verified email parity with
-        your authenticated MindSpace account.
+        Link your Google account so MindSpace can save events to Calendar, log expenses to Sheets,
+        and organize files in Drive. Only your matching account email can be linked.
       </p>
 
       {notice?.kind === "connected" && (
         <p className="mt-3 flex items-center gap-1.5 rounded-md bg-positive/10 px-3 py-2 text-xs text-positive">
           <CircleCheck className="size-3.5 shrink-0" /> Google connected successfully with verified
           email parity.
+        </p>
+      )}
+      {infoBanner && (
+        <p className="mt-3 flex items-center gap-1.5 rounded-md bg-primary/10 px-3 py-2 text-xs text-primary">
+          <CircleCheck className="size-3.5 shrink-0" /> {infoBanner}
         </p>
       )}
       {notice?.kind === "error" && (

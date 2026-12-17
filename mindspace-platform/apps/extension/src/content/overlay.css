@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:host {
+  all: initial;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f8fafc;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.mindspace-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px 16px;
+  background: transparent;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+.mindspace-dialog {
+  pointer-events: auto;
+  width: min(560px, 92vw);
+  min-height: 580px;
+  max-height: 86vh;
+}
+
+.mindspace-bubble-wrap {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-x: hidden;
+  min-width: 0;
+}

@@ -153,7 +153,7 @@ const server = http.createServer(async (req, res) => {
             <h2>Google Authorization Cancelled</h2>
             <p>Reason: ${error}</p>
             <button onclick="window.close()" style="background:#ef4444;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer">Close Window</button>
-          </body></html>`
+          </body></html>`,
         );
         return;
       }
@@ -167,7 +167,7 @@ const server = http.createServer(async (req, res) => {
           `<!DOCTYPE html><html><body style="font-family:sans-serif;background:#0b0f17;color:#f87171;padding:40px;text-align:center">
             <h2>Missing Code or State Parameter</h2>
             <p>The authorization request could not be validated.</p>
-          </body></html>`
+          </body></html>`,
         );
         return;
       }
@@ -207,7 +207,7 @@ const server = http.createServer(async (req, res) => {
               setTimeout(() => window.close(), 2500);
             </script>
           </body>
-          </html>`
+          </html>`,
         );
       } catch (err) {
         sendHtml(
@@ -217,7 +217,7 @@ const server = http.createServer(async (req, res) => {
             <h2>Account Linking Failed</h2>
             <p>${err instanceof Error ? err.message : String(err)}</p>
             <button onclick="window.close()" style="background:#ef4444;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer">Close Window</button>
-          </body></html>`
+          </body></html>`,
         );
       }
       return;
@@ -321,16 +321,24 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   const envClientId = (process.env.GOOGLE_CLIENT_ID || "").trim();
   const envSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim();
-  const envRedirect = (process.env.GOOGLE_REDIRECT_URI || `http://localhost:${PORT}/api/google/oauth-callback`).trim();
+  const envRedirect = (
+    process.env.GOOGLE_REDIRECT_URI || `http://localhost:${PORT}/api/google/oauth-callback`
+  ).trim();
 
   console.log(`[MindSpace OAuth Server] Listening on http://localhost:${PORT}`);
   console.log(`[MindSpace OAuth Server] Redirect URI: ${envRedirect}`);
-  console.log(`[MindSpace OAuth Server] Client ID: ${envClientId ? envClientId.slice(0, 15) + "..." + envClientId.slice(-25) : "NOT CONFIGURED"}`);
+  console.log(
+    `[MindSpace OAuth Server] Client ID: ${envClientId ? envClientId.slice(0, 15) + "..." + envClientId.slice(-25) : "NOT CONFIGURED"}`,
+  );
   if (!envSecret) {
     console.warn(`[MindSpace OAuth Server] ⚠️ WARNING: GOOGLE_CLIENT_SECRET is missing in .env!`);
   } else if (envSecret.length < 20 || !envSecret.startsWith("GOCSPX-")) {
-    console.warn(`[MindSpace OAuth Server] ⚠️ WARNING: GOOGLE_CLIENT_SECRET in .env has length ${envSecret.length} and does not start with 'GOCSPX-'. Google token exchange will return HTTP 401 invalid_client until updated with the matching secret from Google Cloud Console.`);
+    console.warn(
+      `[MindSpace OAuth Server] ⚠️ WARNING: GOOGLE_CLIENT_SECRET in .env has length ${envSecret.length} and does not start with 'GOCSPX-'. Google token exchange will return HTTP 401 invalid_client until updated with the matching secret from Google Cloud Console.`,
+    );
   } else {
-    console.log(`[MindSpace OAuth Server] Client Secret: Configured (${envSecret.length} chars, GOCSPX- verified)`);
+    console.log(
+      `[MindSpace OAuth Server] Client Secret: Configured (${envSecret.length} chars, GOCSPX- verified)`,
+    );
   }
 });

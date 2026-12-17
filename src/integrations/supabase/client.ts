@@ -217,7 +217,7 @@ function createSupabaseClient() {
     return createSupabaseFallback();
   }
 
-  return createClient<Database>(SUPABASE_URL!, SUPABASE_PUBLISHABLE_KEY!, {
+  const baseClient = createClient<Database>(SUPABASE_URL!, SUPABASE_PUBLISHABLE_KEY!, {
     global: {
       fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY!),
     },
@@ -227,6 +227,41 @@ function createSupabaseClient() {
       autoRefreshToken: true,
     },
   });
+
+  // Guard signIn/signUp against network blockers ("Failed to fetch") by falling back to local auth
+  const fallback = createSupabaseFallback();
+  const origSignIn = baseClient.auth.signInWithPassword.bind(baseClient.auth);
+  const origSignUp = baseClient.auth.signUp.bind(baseClient.auth);
+
+  baseClient.auth.signInWithPassword = async (creds) => {
+    try {
+      const res = await origSignIn(creds);
+      if (res.error && /fetch|network|failed/i.test(res.error.message || "")) {
+        return fallback.auth.signInWithPassword(creds as { email: string; password: string });
+      }
+      return res;
+    } catch {
+      return fallback.auth.signInWithPassword(creds as { email: string; password: string });
+    }
+  };
+
+  baseClient.auth.signUp = async (creds) => {
+    try {
+      const res = await origSignUp(creds);
+      if (res.error && /fetch|network|failed/i.test(res.error.message || "")) {
+        return fallback.auth.signUp(
+          creds as { email: string; password: string; options?: { data?: { full_name?: string } } },
+        );
+      }
+      return res;
+    } catch {
+      return fallback.auth.signUp(
+        creds as { email: string; password: string; options?: { data?: { full_name?: string } } },
+      );
+    }
+  };
+
+  return baseClient;
 }
 
 let _supabase: ReturnType<typeof createSupabaseClient> | undefined;

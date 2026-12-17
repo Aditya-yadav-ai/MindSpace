@@ -50,6 +50,12 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: {
+      "import.meta.env.VITE_API_URL": JSON.stringify(
+        env.VITE_API_URL || process.env.VITE_API_URL || "http://127.0.0.1:8010",
+      ),
+      "import.meta.env.VITE_APP_URL": JSON.stringify(
+        env.VITE_APP_URL || process.env.VITE_APP_URL || "http://localhost:8080",
+      ),
       "process.env.GOOGLE_CLIENT_ID": JSON.stringify(
         env.GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || "",
       ),

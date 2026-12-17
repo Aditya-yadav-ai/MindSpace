@@ -5,6 +5,9 @@ export type PageContext = {
   url: string;
   selection: string;
   text: string;
+  emails?: string[] | undefined;
+  capturedVia?: string | undefined;
+  capturedAt?: string | undefined;
 };
 
 export const emptyPageContext: PageContext = { title: "", url: "", selection: "", text: "" };
@@ -95,55 +98,86 @@ export function usePageContext() {
     }
 
     if (typeof chrome !== "undefined" && chrome?.storage?.local) {
+      const applyStoredScreenshot = (sc: {
+        title?: string;
+        url?: string;
+        screenshot?: string | null;
+        captured_at?: string;
+        capturedVia?: string;
+        textContext?: { text?: string; selection?: string; emails?: string[] };
+      }) => {
+        if (sc.screenshot) setScreenshot(sc.screenshot);
+        if (sc.capturedVia) setCaptureStatus(sc.capturedVia);
+        setContext((current) => ({
+          ...current,
+          title: sc.title || current.title,
+          url: sc.url || current.url,
+          text: sc.textContext?.text || current.text,
+          selection: sc.textContext?.selection || current.selection,
+          emails: sc.textContext?.emails || current.emails,
+          capturedVia: sc.capturedVia || "alt+b",
+          capturedAt: sc.captured_at || new Date().toISOString(),
+        }));
+      };
+
       chrome.storage.local.get(
         ["lastCapture", "lastScreenshotCapture"],
         (items: { [key: string]: unknown }) => {
           if (chrome.runtime?.lastError) return;
-          if (items["lastCapture"]) {
-            const cap = items["lastCapture"] as Partial<PageContext>;
+          if (items["lastScreenshotCapture"]) {
+            applyStoredScreenshot(
+              items["lastScreenshotCapture"] as Parameters<typeof applyStoredScreenshot>[0],
+            );
+          } else if (items["lastCapture"]) {
+            const cap = items["lastCapture"] as Partial<PageContext> & { captured_at?: string };
             setContext((current) => ({
               ...current,
               title: cap.title || current.title,
               url: cap.url || current.url,
               text: cap.text || current.text,
               selection: cap.selection || current.selection,
-            }));
-          } else if (items["lastScreenshotCapture"]) {
-            const sc = items["lastScreenshotCapture"] as {
-              title?: string;
-              url?: string;
-              textContext?: Partial<PageContext>;
-            };
-            setContext((current) => ({
-              ...current,
-              title: sc.title || current.title,
-              url: sc.url || current.url,
-              text: sc.textContext?.text || current.text,
-              selection: sc.textContext?.selection || current.selection,
+              emails: cap.emails || current.emails,
+              capturedAt: cap.captured_at || current.capturedAt,
             }));
           }
         },
       );
 
-      const messageListener = (message: {
-        type?: string;
-        payload?: { data?: { title?: string; url?: string; textContext?: Partial<PageContext> } };
-      }) => {
-        if (message?.type === "MINDSPACE_SCREENSHOT_CAPTURED" && message.payload?.data) {
-          const cap = message.payload.data;
-          setContext((current) => ({
-            ...current,
-            title: cap.title || current.title,
-            url: cap.url || current.url,
-            text: cap.textContext?.text || current.text,
-            selection: cap.textContext?.selection || current.selection,
-          }));
+      const onLocalStorageChange = (changes: Record<string, StorageChange>, areaName: string) => {
+        if (areaName !== "local") return;
+        if (changes["lastScreenshotCapture"]?.newValue) {
+          applyStoredScreenshot(
+            changes["lastScreenshotCapture"].newValue as Parameters<
+              typeof applyStoredScreenshot
+            >[0],
+          );
         }
       };
 
+      const messageListener = (rawMsg: unknown) => {
+        const message = rawMsg as {
+          type?: string;
+          payload?: {
+            data?: {
+              title?: string;
+              url?: string;
+              screenshot?: string | null;
+              captured_at?: string;
+              capturedVia?: string;
+              textContext?: { text?: string; selection?: string; emails?: string[] };
+            };
+          };
+        } | null;
+        if (message?.type === "MINDSPACE_SCREENSHOT_CAPTURED" && message.payload?.data) {
+          applyStoredScreenshot(message.payload.data);
+        }
+      };
+
+      chrome.storage.onChanged?.addListener?.(onLocalStorageChange);
       chrome.runtime?.onMessage?.addListener(messageListener);
       setHydrated(true);
       return () => {
+        chrome.storage.onChanged?.removeListener?.(onLocalStorageChange);
         chrome.runtime?.onMessage?.removeListener(messageListener);
       };
     }

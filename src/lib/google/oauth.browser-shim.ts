@@ -4,6 +4,7 @@
  * without Node.js dependencies.
  */
 import { GoogleAuthError, type GoogleConnectionStatus } from "./types";
+import { getAppBaseUrl } from "../env";
 export { GoogleAuthError };
 import {
   SERVICE_SCOPES,
@@ -43,7 +44,7 @@ export async function createAuthorizationUrl(
     if (scopes && scopes.length > 0) {
       params.set("scopes", scopes.join(","));
     }
-    const res = await fetch(`http://localhost:8080/api/google/oauth-callback?${params.toString()}`, {
+    const res = await fetch(`${getAppBaseUrl()}/api/google/oauth-callback?${params.toString()}`, {
       signal: controller.signal,
     });
     clearTimeout(timer);
@@ -56,9 +57,7 @@ export async function createAuthorizationUrl(
   }
 
   // 2. Secondary fallback: Construct client-side authorization URL with sanitized scopes
-  const clientId =
-    (typeof process !== "undefined" && process.env?.["GOOGLE_CLIENT_ID"]) ||
-    "";
+  const clientId = (typeof process !== "undefined" && process.env?.["GOOGLE_CLIENT_ID"]) || "";
   const redirectUri =
     (typeof process !== "undefined" && process.env?.["GOOGLE_REDIRECT_URI"]) ||
     "http://localhost:8080/api/google/oauth-callback";
@@ -87,7 +86,7 @@ export async function getConnectionStatus(userId: string): Promise<GoogleConnect
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
     const res = await fetch(
-      `http://localhost:8080/api/google/oauth-callback?action=status&userId=${encodeURIComponent(userId || "local-user")}`,
+      `${getAppBaseUrl()}/api/google/oauth-callback?action=status&userId=${encodeURIComponent(userId || "local-user")}`,
       { signal: controller.signal },
     );
     clearTimeout(timer);
@@ -155,8 +154,7 @@ export async function getConnectionStatus(userId: string): Promise<GoogleConnect
       const conn = (connections[userId] ||
         connections["local-user"] ||
         Object.values(connections)[0]) as
-        | { googleEmail?: string; scopes?: string[] | string; updatedAt?: string }
-        | undefined;
+        { googleEmail?: string; scopes?: string[] | string; updatedAt?: string } | undefined;
       if (conn && conn.googleEmail) {
         const grantedScopes =
           typeof conn.scopes === "string"
@@ -183,12 +181,12 @@ export async function getConnectionStatus(userId: string): Promise<GoogleConnect
   if (typeof chrome !== "undefined" && typeof chrome.storage?.local?.get === "function") {
     try {
       const stored = await chrome.storage.local.get(["mindspace.auth.google_conn.v1"]);
-      const connections = (stored && (stored["mindspace.auth.google_conn.v1"] as Record<string, unknown>)) || {};
+      const connections =
+        (stored && (stored["mindspace.auth.google_conn.v1"] as Record<string, unknown>)) || {};
       const conn = (connections[userId] ||
         connections["local-user"] ||
         Object.values(connections)[0]) as
-        | { googleEmail?: string; scopes?: string[] | string; updatedAt?: string }
-        | undefined;
+        { googleEmail?: string; scopes?: string[] | string; updatedAt?: string } | undefined;
       if (conn && conn.googleEmail) {
         const grantedScopes =
           typeof conn.scopes === "string"
@@ -221,7 +219,7 @@ export async function getConnectionStatus(userId: string): Promise<GoogleConnect
 export async function disconnectGoogle(userId: string): Promise<void> {
   try {
     await fetch(
-      `http://localhost:8080/api/google/oauth-callback?action=disconnect&userId=${encodeURIComponent(userId || "local-user")}`,
+      `${getAppBaseUrl()}/api/google/oauth-callback?action=disconnect&userId=${encodeURIComponent(userId || "local-user")}`,
       { method: "GET" },
     );
   } catch {
@@ -284,7 +282,7 @@ export function createTaskService(_userId?: string) {
 export function createGoogleServices(userId: string = "local-user") {
   async function proxyTool<T>(action: string, input: unknown): Promise<T> {
     try {
-      const res = await fetch("http://localhost:8080/api/google/oauth-callback", {
+      const res = await fetch(`${getAppBaseUrl()}/api/google/oauth-callback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, input, userId }),
@@ -295,9 +293,12 @@ export function createGoogleServices(userId: string = "local-user") {
       }
       return data.result as T;
     } catch (err) {
-      if (err instanceof Error && (err.message.includes("fetch") || err.message.includes("Failed to fetch"))) {
+      if (
+        err instanceof Error &&
+        (err.message.includes("fetch") || err.message.includes("Failed to fetch"))
+      ) {
         throw new GoogleAuthError(
-          "Local MindSpace server on http://localhost:8080 is not running. Start the backend service to execute Google Workspace tools.",
+          `MindSpace server at ${getAppBaseUrl()} is unreachable. Start the web service to execute Google Workspace tools.`,
           "SERVER_OFFLINE",
         );
       }
@@ -307,43 +308,43 @@ export function createGoogleServices(userId: string = "local-user") {
 
   return {
     connected: true,
-    listRecentEmails: (input: any) => proxyTool("gmail.list_recent", input),
-    createEmailDraft: (input: any) => proxyTool("gmail.create_draft", input),
-    listUpcomingEvents: (input: any) => proxyTool("calendar.list_events", input),
-    createCalendarEvent: (input: any) => proxyTool("calendar.create_event", input),
-    searchDriveFiles: (input: any) => proxyTool("drive.search", input),
-    saveDriveFile: (input: any) => proxyTool("drive.save_file", input),
-    readDocument: (input: any) => proxyTool("docs.read", input),
-    createDocument: (input: any) => proxyTool("docs.create", input),
-    readSheetRange: (input: any) => proxyTool("sheets.read", input),
-    createSpreadsheet: (input: any) => proxyTool("sheets.create", input),
-    appendSheetValues: (input: any) => proxyTool("sheets.append", input),
-    readPresentation: (input: any) => proxyTool("slides.read", input),
-    createPresentation: (input: any) => proxyTool("slides.create", input),
-    createMeetingSpace: (input: any) => proxyTool("meet.create_space", input),
-    getMeetingSpace: (input: any) => proxyTool("meet.get_space", input),
-    listConferenceRecords: (input: any) => proxyTool("meet.list_records", input),
-    listConferenceParticipants: (input: any) => proxyTool("meet.list_participants", input),
-    createForm: (input: any) => proxyTool("forms.create", input),
-    getForm: (input: any) => proxyTool("forms.get", input),
-    getFormQuestions: (input: any) => proxyTool("forms.questions", input),
-    listFormResponses: (input: any) => proxyTool("forms.responses", input),
-    getFormResponseSummary: (input: any) => proxyTool("forms.summary", input),
-    listTasks: (input: any) => proxyTool("tasks.list", input),
-    createTask: (input: any) => proxyTool("tasks.create", input),
-    completeTask: (input: any) => proxyTool("tasks.mark_done", input),
-    searchContacts: (input: any) => proxyTool("contacts.search", input),
-    getContact: (input: any) => proxyTool("contacts.get", input),
-    createContact: (input: any) => proxyTool("contacts.create", input),
-    searchPlaces: (input: any) => proxyTool("maps.places", input),
-    getPlaceDetails: (input: any) => proxyTool("maps.details", input),
-    getDirections: (input: any) => proxyTool("maps.directions", input),
-    searchYouTubeVideos: (input: any) => proxyTool("youtube.search", input),
-    getYouTubeVideoDetails: (input: any) => proxyTool("youtube.details", input),
-    listCourses: (input: any) => proxyTool("classroom.courses", input),
-    listCourseWork: (input: any) => proxyTool("classroom.coursework", input),
-    listCourseSubmissions: (input: any) => proxyTool("classroom.submissions", input),
-    listChatSpaces: (input: any) => proxyTool("chat.spaces", input),
-    sendChatMessage: (input: any) => proxyTool("chat.send", input),
+    listRecentEmails: (input: unknown) => proxyTool("gmail.list_recent", input),
+    createEmailDraft: (input: unknown) => proxyTool("gmail.create_draft", input),
+    listUpcomingEvents: (input: unknown) => proxyTool("calendar.list_events", input),
+    createCalendarEvent: (input: unknown) => proxyTool("calendar.create_event", input),
+    searchDriveFiles: (input: unknown) => proxyTool("drive.search", input),
+    saveDriveFile: (input: unknown) => proxyTool("drive.save_file", input),
+    readDocument: (input: unknown) => proxyTool("docs.read", input),
+    createDocument: (input: unknown) => proxyTool("docs.create", input),
+    readSheetRange: (input: unknown) => proxyTool("sheets.read", input),
+    createSpreadsheet: (input: unknown) => proxyTool("sheets.create", input),
+    appendSheetValues: (input: unknown) => proxyTool("sheets.append", input),
+    readPresentation: (input: unknown) => proxyTool("slides.read", input),
+    createPresentation: (input: unknown) => proxyTool("slides.create", input),
+    createMeetingSpace: (input: unknown) => proxyTool("meet.create_space", input),
+    getMeetingSpace: (input: unknown) => proxyTool("meet.get_space", input),
+    listConferenceRecords: (input: unknown) => proxyTool("meet.list_records", input),
+    listConferenceParticipants: (input: unknown) => proxyTool("meet.list_participants", input),
+    createForm: (input: unknown) => proxyTool("forms.create", input),
+    getForm: (input: unknown) => proxyTool("forms.get", input),
+    getFormQuestions: (input: unknown) => proxyTool("forms.questions", input),
+    listFormResponses: (input: unknown) => proxyTool("forms.responses", input),
+    getFormResponseSummary: (input: unknown) => proxyTool("forms.summary", input),
+    listTasks: (input: unknown) => proxyTool("tasks.list", input),
+    createTask: (input: unknown) => proxyTool("tasks.create", input),
+    completeTask: (input: unknown) => proxyTool("tasks.mark_done", input),
+    searchContacts: (input: unknown) => proxyTool("contacts.search", input),
+    getContact: (input: unknown) => proxyTool("contacts.get", input),
+    createContact: (input: unknown) => proxyTool("contacts.create", input),
+    searchPlaces: (input: unknown) => proxyTool("maps.places", input),
+    getPlaceDetails: (input: unknown) => proxyTool("maps.details", input),
+    getDirections: (input: unknown) => proxyTool("maps.directions", input),
+    searchYouTubeVideos: (input: unknown) => proxyTool("youtube.search", input),
+    getYouTubeVideoDetails: (input: unknown) => proxyTool("youtube.details", input),
+    listCourses: (input: unknown) => proxyTool("classroom.courses", input),
+    listCourseWork: (input: unknown) => proxyTool("classroom.coursework", input),
+    listCourseSubmissions: (input: unknown) => proxyTool("classroom.submissions", input),
+    listChatSpaces: (input: unknown) => proxyTool("chat.spaces", input),
+    sendChatMessage: (input: unknown) => proxyTool("chat.send", input),
   };
 }

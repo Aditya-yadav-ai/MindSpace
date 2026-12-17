@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiWorkspaceSyncRouteImport } from './routes/api/workspace-sync'
 import { Route as ApiCronAutomationsRouteImport } from './routes/api/cron/automations'
 import { Route as ApiGoogleOauthCallbackRouteImport } from './routes/api/google/oauth-callback'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWorkspaceSyncRoute = ApiWorkspaceSyncRouteImport.update({
+  id: '/api/workspace-sync',
+  path: '/api/workspace-sync',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCronAutomationsRoute = ApiCronAutomationsRouteImport.update({
@@ -38,12 +44,14 @@ const ApiGoogleOauthCallbackRoute = ApiGoogleOauthCallbackRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/workspace-sync': typeof ApiWorkspaceSyncRoute
   '/api/cron/automations': typeof ApiCronAutomationsRoute
   '/api/google/oauth-callback': typeof ApiGoogleOauthCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/workspace-sync': typeof ApiWorkspaceSyncRoute
   '/api/cron/automations': typeof ApiCronAutomationsRoute
   '/api/google/oauth-callback': typeof ApiGoogleOauthCallbackRoute
 }
@@ -51,19 +59,30 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/workspace-sync': typeof ApiWorkspaceSyncRoute
   '/api/cron/automations': typeof ApiCronAutomationsRoute
   '/api/google/oauth-callback': typeof ApiGoogleOauthCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/api/chat' | '/api/cron/automations' | '/api/google/oauth-callback'
+    | '/'
+    | '/api/chat'
+    | '/api/workspace-sync'
+    | '/api/cron/automations'
+    | '/api/google/oauth-callback'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/chat' | '/api/cron/automations' | '/api/google/oauth-callback'
+  to:
+    | '/'
+    | '/api/chat'
+    | '/api/workspace-sync'
+    | '/api/cron/automations'
+    | '/api/google/oauth-callback'
   id:
     | '__root__'
     | '/'
     | '/api/chat'
+    | '/api/workspace-sync'
     | '/api/cron/automations'
     | '/api/google/oauth-callback'
   fileRoutesById: FileRoutesById
@@ -71,6 +90,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiWorkspaceSyncRoute: typeof ApiWorkspaceSyncRoute
   ApiCronAutomationsRoute: typeof ApiCronAutomationsRoute
   ApiGoogleOauthCallbackRoute: typeof ApiGoogleOauthCallbackRoute
 }
@@ -89,6 +109,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/workspace-sync': {
+      id: '/api/workspace-sync'
+      path: '/api/workspace-sync'
+      fullPath: '/api/workspace-sync'
+      preLoaderRoute: typeof ApiWorkspaceSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cron/automations': {
@@ -111,6 +138,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiWorkspaceSyncRoute: ApiWorkspaceSyncRoute,
   ApiCronAutomationsRoute: ApiCronAutomationsRoute,
   ApiGoogleOauthCallbackRoute: ApiGoogleOauthCallbackRoute,
 }

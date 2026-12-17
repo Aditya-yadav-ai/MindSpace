@@ -1,9 +1,8 @@
 /**
- * MindSpace Theme Management (Requirement 4.4)
- * Supports persistent Light, Dark, and System preferences.
- * Persists in localStorage under `mindspace_theme`.
+ * MindSpace Theme Management
+ * Default: Deep Obsidian (#090D16 canvas, #111625 cards) with crisp Light Mode toggle.
+ * Persists and synchronizes across Web & Extension via localStorage and chrome.storage.local.
  */
-
 import { useEffect, useState } from "react";
 
 export type Theme = "light" | "dark" | "system";
@@ -11,27 +10,27 @@ export type Theme = "light" | "dark" | "system";
 const STORAGE_KEY = "mindspace_theme";
 
 export function getStoredTheme(): Theme {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "dark";
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "light" || saved === "dark" || saved === "system") {
       return saved;
     }
   } catch {
-    // Ignore storage access errors
+    /* ignore */
   }
-  return "system";
+  return "dark";
 }
 
 export function resolveTheme(theme: Theme): "light" | "dark" {
   if (theme === "system") {
     if (
       typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches
+      window.matchMedia("(prefers-color-scheme: light)").matches
     ) {
-      return "dark";
+      return "light";
     }
-    return "light";
+    return "dark";
   }
   return theme;
 }
@@ -54,37 +53,93 @@ export function applyTheme(theme: Theme): "light" | "dark" {
 export function setStoredTheme(theme: Theme): void {
   try {
     localStorage.setItem(STORAGE_KEY, theme);
+    window.dispatchEvent(new CustomEvent("mindspace:theme", { detail: theme }));
   } catch {
-    // Ignore
+    /* ignore */
+  }
+  if (typeof chrome !== "undefined" && chrome.storage?.local?.set) {
+    try {
+      void chrome.storage.local.set({ [STORAGE_KEY]: theme });
+    } catch {
+      /* ignore */
+    }
   }
   applyTheme(theme);
 }
 
 /**
- * React hook for theme state, reactivity, and persistence.
+ * Reactive hook syncing theme state across tabs and extension sidepanel.
  */
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  const [theme, setThemeState] = useState<Theme>("dark");
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
 
   useEffect(() => {
     const current = getStoredTheme();
     setThemeState(current);
-    const resolved = applyTheme(current);
-    setResolvedTheme(resolved);
+    setResolvedTheme(applyTheme(current));
 
-    // Watch system color scheme changes
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = () => {
-      const active = getStoredTheme();
-      if (active === "system") {
-        const nextResolved = applyTheme("system");
-        setResolvedTheme(nextResolved);
+    if (typeof chrome !== "undefined" && chrome.storage?.local?.get) {
+      chrome.storage.local.get([STORAGE_KEY], (res) => {
+        const stored = res?.[STORAGE_KEY];
+        if (stored === "light" || stored === "dark" || stored === "system") {
+          setThemeState(stored);
+          setResolvedTheme(applyTheme(stored));
+          try {
+            localStorage.setItem(STORAGE_KEY, stored);
+          } catch {
+            /* ignore */
+          }
+        }
+      });
+    }
+
+    const onCustom = (e: Event) => {
+      const next = (e as CustomEvent<Theme>).detail;
+      if (next === "light" || next === "dark" || next === "system") {
+        setThemeState(next);
+        setResolvedTheme(applyTheme(next));
       }
     };
 
-    media.addEventListener("change", handler);
-    return () => media.removeEventListener("change", handler);
+    const onStorage = (e: StorageEvent) => {
+      if (
+        e.key === STORAGE_KEY &&
+        (e.newValue === "light" || e.newValue === "dark" || e.newValue === "system")
+      ) {
+        setThemeState(e.newValue);
+        setResolvedTheme(applyTheme(e.newValue));
+      }
+    };
+
+    const onChromeStorage = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+      if (area === "local" && changes[STORAGE_KEY]?.newValue) {
+        const next = changes[STORAGE_KEY].newValue;
+        if (next === "light" || next === "dark" || next === "system") {
+          setThemeState(next);
+          setResolvedTheme(applyTheme(next));
+        }
+      }
+    };
+
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const onMedia = () => {
+      if (getStoredTheme() === "system") {
+        setResolvedTheme(applyTheme("system"));
+      }
+    };
+
+    window.addEventListener("mindspace:theme", onCustom);
+    window.addEventListener("storage", onStorage);
+    chrome?.storage?.onChanged?.addListener?.(onChromeStorage);
+    media.addEventListener("change", onMedia);
+
+    return () => {
+      window.removeEventListener("mindspace:theme", onCustom);
+      window.removeEventListener("storage", onStorage);
+      chrome?.storage?.onChanged?.removeListener?.(onChromeStorage);
+      media.removeEventListener("change", onMedia);
+    };
   }, []);
 
   const setTheme = (next: Theme) => {
@@ -94,9 +149,7 @@ export function useTheme() {
   };
 
   const toggleTheme = () => {
-    // Toggle between light and dark directly for quick action
-    const currentResolved = resolvedTheme;
-    const next: Theme = currentResolved === "dark" ? "light" : "dark";
+    const next: Theme = resolvedTheme === "dark" ? "light" : "dark";
     setTheme(next);
   };
 

@@ -9,6 +9,9 @@
  * - Supports incremental service-specific authorization across all 14 services.
  */
 import { randomBytes, createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { decryptToken, encryptToken } from "./crypto.server";
 import { GoogleAuthError, GoogleNotConnectedError, type GoogleConnectionStatus } from "./types";
@@ -58,12 +61,11 @@ const STATE_TTL_MS = 10 * 60 * 1000;
 function requireEnv(name: string): string {
   if (!process.env[name]) {
     try {
-      const fs = require("node:fs");
-      const path = require("node:path");
+      const moduleDir = path.dirname(fileURLToPath(import.meta.url));
       const candidatePaths = [
         path.resolve(process.cwd(), ".env"),
-        path.resolve(__dirname, "../../../.env"),
-        path.resolve(__dirname, "../../.env"),
+        path.resolve(moduleDir, "../../../.env"),
+        path.resolve(moduleDir, "../../.env"),
       ];
       for (const p of candidatePaths) {
         if (fs.existsSync(p)) {
@@ -71,7 +73,10 @@ function requireEnv(name: string): string {
           content.split(/\r?\n/).forEach((l: string) => {
             const m = l.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$/);
             if (m && m[1] === name && !process.env[name]) {
-              process.env[name] = m[2].trim().replace(/^["']|["']$/g, "").trim();
+              process.env[name] = m[2]
+                .trim()
+                .replace(/^["']|["']$/g, "")
+                .trim();
             }
           });
         }
@@ -83,9 +88,36 @@ function requireEnv(name: string): string {
 
   const raw = process.env[name];
   if (!raw) throw new Error(`Missing ${name}. Set it before using Google Sign-In.`);
-  const val = raw.trim().replace(/^["']|["']$/g, "").trim();
+  const val = raw
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .trim();
   if (!val) throw new Error(`Empty ${name}. Set it before using Google Sign-In.`);
   return val;
+}
+
+/**
+ * Checks whether Google OAuth client credentials are configured and non-placeholder
+ * so callers can cleanly switch to Local Simulation Mode without triggering 401 invalid_client.
+ */
+export function isGoogleOAuthConfigured(): boolean {
+  try {
+    const clientId = requireEnv("GOOGLE_CLIENT_ID");
+    const clientSecret = requireEnv("GOOGLE_CLIENT_SECRET");
+    const redirectUri = requireEnv("GOOGLE_REDIRECT_URI");
+    if (!clientId || clientId.includes("your-google-client-id")) return false;
+    if (
+      !clientSecret ||
+      clientSecret.includes("your-google-client-secret") ||
+      clientSecret.length < 16
+    ) {
+      return false;
+    }
+    if (!redirectUri) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function base64url(buffer: Buffer) {
@@ -307,7 +339,9 @@ export async function completeAuthorization(code: string, state: string): Promis
   // Merge newly granted scopes with previously accumulated scopes for this user
   const previousScopes = existingConn?.scope ? existingConn.scope.split(" ").filter(Boolean) : [];
   const newlyGrantedScopes = tokens.scope ? tokens.scope.split(" ").filter(Boolean) : [];
-  const accumulatedScopes = Array.from(new Set([...previousScopes, ...newlyGrantedScopes])).join(" ");
+  const accumulatedScopes = Array.from(new Set([...previousScopes, ...newlyGrantedScopes])).join(
+    " ",
+  );
 
   // Save to local SQLite store
   saveLocalGoogleConnection(

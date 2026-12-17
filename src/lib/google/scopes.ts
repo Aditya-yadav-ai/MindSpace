@@ -17,24 +17,12 @@ export const SERVICE_SCOPES: Record<string, readonly string[]> = {
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/gmail.compose",
   ],
-  calendar: [
-    "https://www.googleapis.com/auth/calendar.events",
-  ],
-  drive: [
-    "https://www.googleapis.com/auth/drive.file",
-  ],
-  docs: [
-    "https://www.googleapis.com/auth/documents",
-  ],
-  sheets: [
-    "https://www.googleapis.com/auth/spreadsheets",
-  ],
-  slides: [
-    "https://www.googleapis.com/auth/presentations",
-  ],
-  tasks: [
-    "https://www.googleapis.com/auth/tasks",
-  ],
+  calendar: ["https://www.googleapis.com/auth/calendar.events"],
+  drive: ["https://www.googleapis.com/auth/drive.file"],
+  docs: ["https://www.googleapis.com/auth/documents"],
+  sheets: ["https://www.googleapis.com/auth/spreadsheets"],
+  slides: ["https://www.googleapis.com/auth/presentations"],
+  tasks: ["https://www.googleapis.com/auth/tasks"],
   meet: [
     "https://www.googleapis.com/auth/meetings.space.created",
     "https://www.googleapis.com/auth/meetings.space.readonly",
@@ -48,17 +36,13 @@ export const SERVICE_SCOPES: Record<string, readonly string[]> = {
     "https://www.googleapis.com/auth/chat.messages",
     "https://www.googleapis.com/auth/chat.memberships.readonly",
   ],
-  contacts: [
-    "https://www.googleapis.com/auth/contacts",
-  ],
+  contacts: ["https://www.googleapis.com/auth/contacts"],
   classroom: [
     "https://www.googleapis.com/auth/classroom.courses.readonly",
     "https://www.googleapis.com/auth/classroom.coursework.me",
     "https://www.googleapis.com/auth/classroom.announcements",
   ],
-  youtube: [
-    "https://www.googleapis.com/auth/youtube.readonly",
-  ],
+  youtube: ["https://www.googleapis.com/auth/youtube.readonly"],
   maps: [], // Authenticated via Google Maps Platform API key
 } as const;
 
@@ -80,16 +64,16 @@ export const DEFAULT_WORKSPACE_SCOPES: readonly string[] = [
 
 /** Shorthand to full URI mapping */
 const SHORTHAND_EXPANSIONS: Record<string, string> = {
-  "email": "https://www.googleapis.com/auth/userinfo.email",
-  "profile": "https://www.googleapis.com/auth/userinfo.profile",
+  email: "https://www.googleapis.com/auth/userinfo.email",
+  profile: "https://www.googleapis.com/auth/userinfo.profile",
   "gmail.readonly": "https://www.googleapis.com/auth/gmail.readonly",
   "gmail.compose": "https://www.googleapis.com/auth/gmail.compose",
   "calendar.events": "https://www.googleapis.com/auth/calendar.events",
   "drive.file": "https://www.googleapis.com/auth/drive.file",
-  "documents": "https://www.googleapis.com/auth/documents",
-  "spreadsheets": "https://www.googleapis.com/auth/spreadsheets",
-  "presentations": "https://www.googleapis.com/auth/presentations",
-  "tasks": "https://www.googleapis.com/auth/tasks",
+  documents: "https://www.googleapis.com/auth/documents",
+  spreadsheets: "https://www.googleapis.com/auth/spreadsheets",
+  presentations: "https://www.googleapis.com/auth/presentations",
+  tasks: "https://www.googleapis.com/auth/tasks",
   "meetings.space.created": "https://www.googleapis.com/auth/meetings.space.created",
   "meetings.space.readonly": "https://www.googleapis.com/auth/meetings.space.readonly",
   "forms.body": "https://www.googleapis.com/auth/forms.body",
@@ -97,13 +81,13 @@ const SHORTHAND_EXPANSIONS: Record<string, string> = {
   "chat.spaces.readonly": "https://www.googleapis.com/auth/chat.spaces.readonly",
   "chat.messages": "https://www.googleapis.com/auth/chat.messages",
   "chat.memberships.readonly": "https://www.googleapis.com/auth/chat.memberships.readonly",
-  "contacts": "https://www.googleapis.com/auth/contacts",
+  contacts: "https://www.googleapis.com/auth/contacts",
   "contacts.readonly": "https://www.googleapis.com/auth/contacts",
   "classroom.courses.readonly": "https://www.googleapis.com/auth/classroom.courses.readonly",
   "classroom.coursework.me": "https://www.googleapis.com/auth/classroom.coursework.me",
   "classroom.announcements": "https://www.googleapis.com/auth/classroom.announcements",
   "youtube.readonly": "https://www.googleapis.com/auth/youtube.readonly",
-  "youtube": "https://www.googleapis.com/auth/youtube.readonly",
+  youtube: "https://www.googleapis.com/auth/youtube.readonly",
 };
 
 /** Normalize any scope string into its canonical Google OAuth 2.0 URI */

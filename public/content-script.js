@@ -71,6 +71,34 @@
       text = text.slice(0, MAX_TEXT);
     }
 
+    var emails = [];
+    try {
+      var seenEmails = {};
+      var mailtos = root.querySelectorAll('a[href^="mailto:"]');
+      for (var m = 0; m < mailtos.length; m += 1) {
+        var href = mailtos[m].getAttribute("href") || "";
+        var addr = href
+          .replace(/^mailto:/i, "")
+          .split("?")[0]
+          .trim()
+          .toLowerCase();
+        if (addr && addr.indexOf("@") > 0 && !seenEmails[addr]) {
+          seenEmails[addr] = true;
+          emails.push(addr);
+        }
+      }
+      var matched = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+      for (var k = 0; k < matched.length && emails.length < 10; k += 1) {
+        var normalized = matched[k].toLowerCase();
+        if (!seenEmails[normalized]) {
+          seenEmails[normalized] = true;
+          emails.push(normalized);
+        }
+      }
+    } catch (err) {
+      emails = [];
+    }
+
     return {
       ok: true,
       usedSelection: usedSelection,
@@ -79,6 +107,8 @@
         title: (document.title || "").slice(0, 512),
         domain: location.hostname,
         text: text,
+        selection: selection,
+        emails: emails,
         word_count: text.split(/\s+/).filter(Boolean).length,
         text_truncated: truncated,
         source: "extension",

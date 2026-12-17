@@ -223,7 +223,9 @@ export function planGoal(goal: string, registry: AgentRegistry, hasPageText: boo
       if (emailMatch) to = emailMatch[0];
 
       // 2. Extract or synthesize subject
-      const subjectMatch = goal.match(/\b(?:subject|regarding|about|titled)\s+["']?([^"'\n,;]+)["']?/i);
+      const subjectMatch = goal.match(
+        /\b(?:subject|regarding|about|titled)\s+["']?([^"'\n,;]+)["']?/i,
+      );
       if (subjectMatch) {
         subject = subjectMatch[1].trim();
       } else if (/mindspace/i.test(goal)) {
@@ -237,7 +239,9 @@ export function planGoal(goal: string, registry: AgentRegistry, hasPageText: boo
         body =
           "Hi,\n\nI am sharing details regarding the MindSpace project — an Intelligent Multi-Agent AI Browser Assistant with Chrome Manifest V3 integration, autonomous orchestration, local RAG knowledge synthesis, and Google Workspace integrations.\n\nKey Subsystems:\n- Chrome MV3 Extension Sidepanel & Real-time DOM capture\n- Multi-Agent Orchestration Engine (Planner, Specialist Agents, Verification)\n- 14 Official Google Workspace Adapters with Least-Privilege Scopes\n- Local Encrypted Credential Vault & SQLite Session Management\n\nBest regards,\nMindSpace Autonomous Assistant";
       } else {
-        const bodyMatch = goal.match(/\b(?:saying|explaining|content|body)\s+["']?([^"'\n]+)["']?/i);
+        const bodyMatch = goal.match(
+          /\b(?:saying|explaining|content|body)\s+["']?([^"'\n]+)["']?/i,
+        );
         if (bodyMatch) {
           body = bodyMatch[1].trim();
         }
@@ -250,22 +254,20 @@ export function planGoal(goal: string, registry: AgentRegistry, hasPageText: boo
       goal: wantsDraft
         ? `Prepare an email draft${to ? ` to ${to}` : ""} (does not send it).`
         : "Search recent Gmail messages.",
-      input: wantsDraft
-        ? { action: "draft", to, subject, body }
-        : { action: "list", query: goal },
+      input: wantsDraft ? { action: "draft", to, subject, body } : { action: "list", query: goal },
       dependsOn: [],
     });
     if (wantsDraft)
-      notes.push(
-        "Drafting an email creates a draft in the user's Gmail account without sending.",
-      );
+      notes.push("Drafting an email creates a draft in the user's Gmail account without sending.");
   }
 
   if (intents.includes("calendar") && missing("calendar", "Calendar")) {
     const wantsCreate = /\b(create|add|schedule|book|event|meeting)\b/i.test(goal);
     let summary: string | undefined = undefined;
     if (wantsCreate) {
-      const match = goal.match(/\b(?:meeting|event)\s+(?:with|about|for)?\s*["']?([^"'\n,;]+)["']?/i);
+      const match = goal.match(
+        /\b(?:meeting|event)\s+(?:with|about|for)?\s*["']?([^"'\n,;]+)["']?/i,
+      );
       summary = match ? match[1].trim() : "MindSpace Calendar Event";
     }
     steps.push({
@@ -275,10 +277,7 @@ export function planGoal(goal: string, registry: AgentRegistry, hasPageText: boo
       input: wantsCreate ? { action: "create", summary } : { action: "list" },
       dependsOn: [],
     });
-    if (wantsCreate)
-      notes.push(
-        "Creating an event adds it to the user's Google Calendar.",
-      );
+    if (wantsCreate) notes.push("Creating an event adds it to the user's Google Calendar.");
   }
 
   if (intents.includes("drive") && missing("drive", "Drive")) {
@@ -287,11 +286,12 @@ export function planGoal(goal: string, registry: AgentRegistry, hasPageText: boo
       id: `s${steps.length + 1}`,
       agent: "drive",
       goal: wantsSave ? "Save a file to Drive." : "Search Drive files.",
-      input: wantsSave ? { action: "save", name: "MindSpace Document", content: goal } : { action: "search", query: goal },
+      input: wantsSave
+        ? { action: "save", name: "MindSpace Document", content: goal }
+        : { action: "search", query: goal },
       dependsOn: [],
     });
-    if (wantsSave)
-      notes.push("Saving a file creates a document in Google Drive.");
+    if (wantsSave) notes.push("Saving a file creates a document in Google Drive.");
   }
 
   const wantsCreate = /\b(create|new|make|start)\b/i.test(goal);

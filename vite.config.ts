@@ -16,6 +16,7 @@ export default defineConfig({
     // Pre-bundle heavy dependencies so the SSR module runner does not time out
     // while waiting for the initial dependency optimization crawl to finish.
     optimizeDeps: {
+      entries: ["src/routes/**/*.{ts,tsx}", "src/sidepanel.tsx"],
       include: [
         "react",
         "react-dom",
@@ -37,6 +38,11 @@ export default defineConfig({
         "nanoid",
         "ai",
       ],
+    },
+    server: {
+      watch: {
+        ignored: ["**/apps/**", "**/backups/**", "**/dist-extension/**", "**/.output/**"],
+      },
     },
     ssr: {
       // Externalise heavy SSR deps to avoid bundling them into the module runner

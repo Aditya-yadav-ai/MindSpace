@@ -17,7 +17,11 @@ test("[CONTRACT] OAuth Scope Registry — Default Workspace Scopes", () => {
   // Default workspace scopes must not contain conflicting YouTube or Classroom scopes
   const hasYoutube = DEFAULT_WORKSPACE_SCOPES.some((s) => s.includes("youtube"));
   const hasClassroom = DEFAULT_WORKSPACE_SCOPES.some((s) => s.includes("classroom"));
-  assert.equal(hasYoutube, false, "Default workspace scopes must not include YouTube (causes Error 400 with Drive)");
+  assert.equal(
+    hasYoutube,
+    false,
+    "Default workspace scopes must not include YouTube (causes Error 400 with Drive)",
+  );
   assert.equal(hasClassroom, false, "Default workspace scopes must not include Classroom");
 
   // Must include base identity scopes
@@ -38,7 +42,10 @@ test("[CONTRACT] OAuth Scope Registry — Scope Normalization", () => {
   assert.equal(normalizeScope("email"), "https://www.googleapis.com/auth/userinfo.email");
   assert.equal(normalizeScope("gmail.readonly"), "https://www.googleapis.com/auth/gmail.readonly");
   assert.equal(normalizeScope("gmail.compose"), "https://www.googleapis.com/auth/gmail.compose");
-  assert.equal(normalizeScope("https://www.googleapis.com/auth/calendar.events"), "https://www.googleapis.com/auth/calendar.events");
+  assert.equal(
+    normalizeScope("https://www.googleapis.com/auth/calendar.events"),
+    "https://www.googleapis.com/auth/calendar.events",
+  );
 });
 
 test("[CONTRACT] OAuth Scope Registry — Incompatible Scope Sanitization", () => {
@@ -48,7 +55,10 @@ test("[CONTRACT] OAuth Scope Registry — Incompatible Scope Sanitization", () =
     "https://www.googleapis.com/auth/youtube.readonly",
   ]);
   assert.ok(youtubeBoth.includes("https://www.googleapis.com/auth/youtube.readonly"));
-  assert.ok(!youtubeBoth.includes("https://www.googleapis.com/auth/youtube"), "Broad youtube must be removed when readonly is requested");
+  assert.ok(
+    !youtubeBoth.includes("https://www.googleapis.com/auth/youtube"),
+    "Broad youtube must be removed when readonly is requested",
+  );
 
   // 2. Drive vs YouTube conflict (Google Error 400: drive.file + youtube cannot be requested together)
   const driveAndYoutube = sanitizeScopesForGoogle([
@@ -57,7 +67,10 @@ test("[CONTRACT] OAuth Scope Registry — Incompatible Scope Sanitization", () =
   ]);
   const hasDrive = driveAndYoutube.some((s) => s.includes("drive"));
   const hasYt = driveAndYoutube.some((s) => s.includes("youtube"));
-  assert.ok(!(hasDrive && hasYt), "drive.file and youtube must never be in the same authorization request");
+  assert.ok(
+    !(hasDrive && hasYt),
+    "drive.file and youtube must never be in the same authorization request",
+  );
 
   // 3. YouTube-targeted authorization drops Drive
   const youtubeTargeted = sanitizeScopesForGoogle([
@@ -118,9 +131,7 @@ test("[CONTRACT] OAuth Scope Registry — Service Partitioning and Incremental A
   assert.ok(pending.includes("youtube"));
 
   // Incremental authorization step: User later authorizes Calendar
-  const newlyGranted = [
-    "https://www.googleapis.com/auth/calendar.events",
-  ];
+  const newlyGranted = ["https://www.googleapis.com/auth/calendar.events"];
   const accumulated = Array.from(new Set([...initialScopes, ...newlyGranted]));
 
   const updatedAuthorized = getAuthorizedServices(accumulated);
@@ -165,7 +176,10 @@ test("[CONTRACT] OAuth Runtime URL — Separate YouTube Incremental Authorizatio
   assert.ok(requestedScopes.includes("https://www.googleapis.com/auth/youtube.readonly"));
   assert.ok(requestedScopes.includes("openid"));
   // Must NOT include Drive scopes in a YouTube-targeted request (prevents Google Error 400)
-  assert.ok(!requestedScopes.some((s) => s.includes("drive")), "YouTube authorization must not bundle drive.file");
+  assert.ok(
+    !requestedScopes.some((s) => s.includes("drive")),
+    "YouTube authorization must not bundle drive.file",
+  );
 });
 
 test("[CONTRACT] OAuth Runtime URL — Separate Classroom Incremental Authorization", async () => {
@@ -179,12 +193,17 @@ test("[CONTRACT] OAuth Runtime URL — Separate Classroom Incremental Authorizat
 
   assert.ok(requestedScopes.includes("https://www.googleapis.com/auth/classroom.courses.readonly"));
   assert.ok(requestedScopes.includes("https://www.googleapis.com/auth/classroom.coursework.me"));
-  assert.ok(!requestedScopes.some((s) => s.includes("youtube")), "Classroom authorization must not bundle youtube");
+  assert.ok(
+    !requestedScopes.some((s) => s.includes("youtube")),
+    "Classroom authorization must not bundle youtube",
+  );
 });
 
 test("[REAL GOOGLE API] Google OAuth Client Secret & Token Endpoint Contract", async () => {
   // Test real Google token endpoint behavior when client secret is invalid
-  const clientId = process.env.GOOGLE_CLIENT_ID || "211966563837-eoqbe52o6qlevkn5qmqgd3lu17a3ftln.apps.googleusercontent.com";
+  const clientId =
+    process.env.GOOGLE_CLIENT_ID ||
+    "211966563837-eoqbe52o6qlevkn5qmqgd3lu17a3ftln.apps.googleusercontent.com";
   const invalidSecret = "invalid_secret_placeholder";
 
   const response = await fetch("https://oauth2.googleapis.com/token", {

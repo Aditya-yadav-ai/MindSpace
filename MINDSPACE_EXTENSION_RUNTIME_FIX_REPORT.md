@@ -131,7 +131,7 @@ All issues have been permanently fixed at the architectural, RPC, storage shim, 
 | :----------------------------------------------------- | :----------- | :----------------------------------------------------------------------------------------------------------------------- |
 | `src/lib/local-db.browser-shim.ts`                     | **CREATED**  | 19 localStorage-backed CRUD methods replacing Node.js `node:sqlite`. Defensively handles both positional and object args |
 | `src/lib/rag.browser-shim.ts`                          | **CREATED**  | Client-safe vector representation, document matching, and grounded synthesis for extension.                              |
-| `vite.extension.config.ts`                             | **MODIFIED** | Added module aliasing for `@/lib/local-db.server`, `@/lib/rag.server`, `./local-db.server`, and `./rag.server`.           |
+| `vite.extension.config.ts`                             | **MODIFIED** | Added module aliasing for `@/lib/local-db.server`, `@/lib/rag.server`, `./local-db.server`, and `./rag.server`.          |
 | `src/integrations/supabase/client.ts`                  | **MODIFIED** | Implemented `createFallbackQueryBuilder` with recursive Proxy chaining all PostgREST query methods.                      |
 | `src/lib/tanstack-start-shim.ts`                       | **MODIFIED** | Memoized `useServerFn` via `useCallback` and injected `{ userId, supabase }` into execution context.                     |
 | `src/components/mindspace/chat-panel.tsx`              | **MODIFIED** | Guarded `onBusyChange` with `lastBusyRef` to eliminate parent-child render cascades (React error #185).                  |

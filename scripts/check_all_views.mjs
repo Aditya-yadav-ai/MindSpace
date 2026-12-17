@@ -95,37 +95,21 @@ setTimeout(async () => {
           return false;
         };
 
-        // Click through all main nav items
-        const mainViews = [
-          'Overview',
-          'Current Capture',
-          'Agent Activity',
-          'Saved Pages',
-          'Task History',
-          'My Workspace',
-          'Automations',
-          'Approvals',
-          'Notifications',
-          'Connected Accounts',
-          'Observability',
-          'Settings'
+        // Click through consumer extension sidepanel views & modals
+        const targets = [
+          'Memories',
+          'Companion',
+          'Save',
+          'Cancel',
+          'Open settings',
+          'Connected Apps',
+          'Preferences',
+          'Profile & Theme',
+          'Close settings'
         ];
 
-        for (const view of mainViews) {
-          await clickButton(view);
-
-          // Sub-tabs in Task History
-          if (view === 'Task History') {
-            await clickButton('Conversation History');
-            await clickButton('Agent Task Runs');
-          }
-
-          // Sub-tabs in My Workspace
-          if (view === 'My Workspace') {
-            for (const tab of ['Knowledge Base', 'Writing Studio', 'Ask AI', 'Collections']) {
-              await clickButton(tab);
-            }
-          }
+        for (const label of targets) {
+          await clickButton(label);
         }
       })()
     `;

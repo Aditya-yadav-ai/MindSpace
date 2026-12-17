@@ -2,6 +2,7 @@
 // Python API. No capture content is ever logged or persisted beyond chrome.storage.
 
 var DEFAULT_API_BASE = "http://127.0.0.1:8010";
+var DEFAULT_APP_BASE = "http://localhost:8080";
 var REQUEST_TIMEOUT_MS = 40000;
 
 chrome.runtime.onInstalled.addListener(function () {
@@ -12,6 +13,14 @@ function getApiBase() {
   return new Promise(function (resolve) {
     chrome.storage.local.get({ apiBase: DEFAULT_API_BASE }, function (items) {
       resolve(String(items.apiBase || DEFAULT_API_BASE).replace(/\/+$/, ""));
+    });
+  });
+}
+
+function getAppBase() {
+  return new Promise(function (resolve) {
+    chrome.storage.local.get({ appBase: DEFAULT_APP_BASE }, function (items) {
+      resolve(String(items.appBase || DEFAULT_APP_BASE).replace(/\/+$/, ""));
     });
   });
 }
@@ -250,24 +259,85 @@ async function captureVisibleTabScreenshot() {
     title: tab.title || "",
     screenshot: dataUrl,
     captured_at: new Date().toISOString(),
+    capturedVia: "alt+b",
     textContext: textCapture,
   };
 
+  var contextPayload = textCapture || {
+    url: tab.url || "",
+    title: tab.title || "",
+    domain: (function () {
+      try {
+        return new URL(tab.url || "").hostname;
+      } catch (e) {
+        return "";
+      }
+    })(),
+    text: (tab.title || "") + " " + (tab.url || ""),
+    word_count: 2,
+    text_truncated: false,
+    source: "extension",
+    captured_at: screenshotPayload.captured_at,
+  };
+
   await new Promise(function (resolve) {
-    chrome.storage.local.set({ lastScreenshotCapture: screenshotPayload }, resolve);
+    chrome.storage.local.set(
+      {
+        lastScreenshotCapture: screenshotPayload,
+        lastCapture: contextPayload,
+      },
+      resolve,
+    );
   });
 
-  var sync = await apiFetch("/v1/screenshot", {
-    method: "POST",
-    body: screenshotPayload,
-  });
+  var results = await Promise.all([
+    apiFetch("/v1/screenshot", {
+      method: "POST",
+      body: screenshotPayload,
+    }),
+    apiFetch("/v1/context", {
+      method: "POST",
+      body: { context: contextPayload },
+    }),
+  ]);
+  var sync = results[0];
+  var ctxSync = results[1];
 
-  return {
+  var finalPayload = {
     ok: true,
     data: screenshotPayload,
     analysis: sync.ok ? sync.payload : null,
-    synced: sync.ok,
+    synced: sync.ok || ctxSync.ok,
   };
+
+  // Real-time push to Web Workspace API
+  try {
+    var appBase = await getAppBase();
+    fetch(appBase + "/api/workspace-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "capture",
+        capture: {
+          id: "cap-" + Date.now(),
+          url: screenshotPayload.url,
+          title: screenshotPayload.title,
+          domain: contextPayload.domain || "",
+          text: contextPayload.text || "",
+          selection: contextPayload.selection || "",
+          emails: contextPayload.emails || [],
+          screenshot: screenshotPayload.screenshot || null,
+          capturedAt: screenshotPayload.captured_at,
+          capturedVia: "alt+b",
+          analysis: sync.ok && sync.payload ? sync.payload.analysis || null : null,
+        },
+      }),
+    }).catch(function () {});
+  } catch (e) {
+    /* non-fatal */
+  }
+
+  return finalPayload;
 }
 
 chrome.commands.onCommand.addListener(async function (command) {
@@ -354,6 +424,18 @@ chrome.runtime.onMessage.addListener(function (message, _sender, sendResponse) {
   if (message.type === "MINDSPACE_GET_API_BASE") {
     getApiBase().then(function (base) {
       sendResponse({ ok: true, apiBase: base });
+    });
+    return true;
+  }
+  if (message.type === "MINDSPACE_SET_APP_BASE") {
+    chrome.storage.local.set({ appBase: message.appBase || DEFAULT_APP_BASE }, function () {
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+  if (message.type === "MINDSPACE_GET_APP_BASE") {
+    getAppBase().then(function (base) {
+      sendResponse({ ok: true, appBase: base });
     });
     return true;
   }
