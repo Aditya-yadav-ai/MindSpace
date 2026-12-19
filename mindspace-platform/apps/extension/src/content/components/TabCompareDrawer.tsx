@@ -1,5 +1,5 @@
 import { Layers, LoaderCircle, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 
 import type { AdditionalTabContext } from "@mindspace/shared";
 
@@ -13,9 +13,9 @@ export function TabCompareDrawer({
   onChangeAttachedTabs,
 }: {
   attachedTabs: Array<AdditionalTabContext & { tabId?: number | undefined }>;
-  onChangeAttachedTabs: (
-    next: Array<AdditionalTabContext & { tabId?: number | undefined }>,
-  ) => void;
+  onChangeAttachedTabs: Dispatch<
+    SetStateAction<Array<AdditionalTabContext & { tabId?: number | undefined }>>
+  >;
 }) {
   const [open, setOpen] = useState(false);
   const [loadingTabs, setLoadingTabs] = useState(false);
@@ -35,29 +35,38 @@ export function TabCompareDrawer({
 
   async function toggleTabSelection(tab: BrowserTabSummary, checked: boolean) {
     if (!checked) {
-      onChangeAttachedTabs(attachedTabs.filter((a) => a.url !== tab.url));
+      onChangeAttachedTabs((prev) => prev.filter((a) => a.url !== tab.url));
       return;
     }
 
     if (attachedTabs.length >= MAX_ADDITIONAL_TABS) return;
 
-    setExtractingId(tab.id);
-    const extracted = await extractTabTextViaExtension(tab.id);
-    setExtractingId(null);
-
-    const resolved: AdditionalTabContext & { tabId?: number | undefined } = extracted
-      ? { ...extracted, tabId: tab.id }
-      : {
-          title: tab.title,
-          url: tab.url,
-          excerpt: tab.title,
-          tabId: tab.id,
-        };
-
-    onChangeAttachedTabs([
-      ...attachedTabs.filter((a) => a.url !== resolved.url),
-      resolved,
+    // Optimistically attach tab immediately so controlled <input type="checkbox"> reflects checked state synchronously
+    const placeholder: AdditionalTabContext & { tabId?: number | undefined } = {
+      title: tab.title,
+      url: tab.url,
+      excerpt: tab.title,
+      tabId: tab.id,
+    };
+    onChangeAttachedTabs((prev) => [
+      ...prev.filter((a) => a.url !== placeholder.url),
+      placeholder,
     ]);
+
+    setExtractingId(tab.id);
+    try {
+      const extracted = await extractTabTextViaExtension(tab.id);
+      if (extracted) {
+        const resolved = { ...extracted, tabId: tab.id };
+        onChangeAttachedTabs((prev) =>
+          prev.some((a) => a.url === tab.url)
+            ? prev.map((a) => (a.url === tab.url ? resolved : a))
+            : prev,
+        );
+      }
+    } finally {
+      setExtractingId(null);
+    }
   }
 
   return (

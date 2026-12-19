@@ -79,6 +79,7 @@ function ContentController({ shadowHost }: { shadowHost: HTMLElement }) {
   const [request, setRequest] = useState<OverlayOpenRequest>({ kind: "closed" });
   const requestKindRef = useRef<OverlayOpenRequest["kind"]>("closed");
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const lastToggleAtRef = useRef<number>(0);
 
   useEffect(() => {
     requestKindRef.current = request.kind;
@@ -104,6 +105,11 @@ function ContentController({ shadowHost }: { shadowHost: HTMLElement }) {
   }
 
   function toggleOverlay(screenshotDataUrl?: string) {
+    const now = Date.now();
+    if (now - lastToggleAtRef.current < 400) {
+      return;
+    }
+    lastToggleAtRef.current = now;
     if (requestKindRef.current !== "closed") {
       closeWithFocusRestore();
       return;
@@ -143,28 +149,60 @@ function ContentController({ shadowHost }: { shadowHost: HTMLElement }) {
     chrome.runtime?.onMessage?.addListener(listener);
 
     const triggerCaptureAndToggle = () => {
+      const now = Date.now();
+      if (now - lastToggleAtRef.current < 400) {
+        return;
+      }
+      lastToggleAtRef.current = now;
+
       if (requestKindRef.current !== "closed") {
         closeWithFocusRestore();
         return;
       }
+      const capturedSelection = captureCurrentSelectionText();
       if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
-        chrome.runtime.sendMessage(
-          { type: "MINDSPACE_CAPTURE_VISIBLE_TAB" },
-          (res?: { screenshotDataUrl?: string }) => {
-            void chrome.runtime.lastError;
+        let settled = false;
+        const fallbackTimer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          openWithFocusSave({
+            kind: "overlay",
+            mode: "page",
+            selectedText: capturedSelection,
+          });
+        }, 700);
+        try {
+          chrome.runtime.sendMessage(
+            { type: "MINDSPACE_CAPTURE_VISIBLE_TAB" },
+            (res?: { screenshotDataUrl?: string }) => {
+              void chrome.runtime.lastError;
+              if (settled) return;
+              settled = true;
+              clearTimeout(fallbackTimer);
+              openWithFocusSave({
+                kind: "overlay",
+                mode: "page",
+                screenshotDataUrl: res?.screenshotDataUrl,
+                selectedText: capturedSelection,
+              });
+            },
+          );
+        } catch {
+          if (!settled) {
+            settled = true;
+            clearTimeout(fallbackTimer);
             openWithFocusSave({
               kind: "overlay",
               mode: "page",
-              screenshotDataUrl: res?.screenshotDataUrl,
-              selectedText: captureCurrentSelectionText(),
+              selectedText: capturedSelection,
             });
-          },
-        );
+          }
+        }
       } else {
         openWithFocusSave({
           kind: "overlay",
           mode: "page",
-          selectedText: captureCurrentSelectionText(),
+          selectedText: capturedSelection,
         });
       }
     };
@@ -211,8 +249,10 @@ function ContentController({ shadowHost }: { shadowHost: HTMLElement }) {
     };
 
     window.addEventListener("keydown", onAltShiftKeyDown);
+    shadowHost.dataset["mindspaceReady"] = "1";
 
     const teardown = () => {
+      delete shadowHost.dataset["mindspaceReady"];
       chrome.runtime?.onMessage?.removeListener(listener);
       detachGuard();
       window.removeEventListener("keydown", onAltShiftKeyDown);

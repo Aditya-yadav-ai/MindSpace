@@ -69,9 +69,12 @@ chrome.action?.onClicked?.addListener(async (tab) => {
 
 async function captureActiveTabPng(windowId?: number): Promise<string | undefined> {
   try {
-    return await chrome.tabs.captureVisibleTab(windowId ?? chrome.windows.WINDOW_ID_CURRENT, {
-      format: "png",
-    });
+    return await Promise.race([
+      chrome.tabs.captureVisibleTab(windowId ?? chrome.windows.WINDOW_ID_CURRENT, {
+        format: "png",
+      }),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 800)),
+    ]);
   } catch {
     return undefined;
   }

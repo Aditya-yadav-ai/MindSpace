@@ -16,6 +16,7 @@ export interface ShortcutKeyLike {
   altKey: boolean;
   shiftKey: boolean;
   key: string;
+  code?: string;
   target?: {
     tagName?: string;
     isContentEditable?: boolean;
@@ -33,13 +34,13 @@ export function isEditableEventTarget(
 
 export function shouldHandleAltBShortcut(e: ShortcutKeyLike): boolean {
   if (!e.altKey || e.shiftKey) return false;
-  if ((e.key || "").toLowerCase() !== "b") return false;
+  if ((e.key || "").toLowerCase() !== "b" && e.code !== "KeyB") return false;
   return !isEditableEventTarget(e.target);
 }
 
 export function shouldHandleAltShiftBShortcut(e: ShortcutKeyLike): boolean {
   if (!e.altKey || !e.shiftKey) return false;
-  if ((e.key || "").toLowerCase() !== "b") return false;
+  if ((e.key || "").toLowerCase() !== "b" && e.code !== "KeyB") return false;
   return !isEditableEventTarget(e.target);
 }
 

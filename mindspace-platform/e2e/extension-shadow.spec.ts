@@ -81,9 +81,10 @@ test.describe("Chrome Extension MV3 Shadow DOM Injection", () => {
       // Focus host element before pressing Alt+B so Esc focus restoration can be verified
       await page.locator("#host-focus-btn").focus();
 
-      // Wait briefly for MV3 document_idle content script to mount #mindspace-shadow-host
+      // Wait for MV3 document_idle content script & React listeners to mount #mindspace-shadow-host
       const shadowHost = page.locator("#mindspace-shadow-host");
       await expect(shadowHost).toBeAttached({ timeout: 10_000 });
+      await expect(shadowHost).toHaveAttribute("data-mindspace-ready", "1", { timeout: 10_000 });
 
       await page.keyboard.press("Alt+b");
 
