@@ -1040,3 +1040,88 @@ export async function streamCaptureSummary(params: {
     topics,
   };
 }
+
+/** Detects natural user requests asking MindSpace to create/save an email draft in Gmail. */
+export function isGmailDraftIntent(query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return false;
+  return (
+    /\b(?:create|make|write|save|compose|prepare|put|draft)\b.*\b(?:e-?mail|mail|gmail)\b.*\bdraft\b/i.test(
+      q,
+    ) ||
+    /\b(?:e-?mail|mail|gmail)\b.*\b(?:draft|in draft|to draft)\b/i.test(q) ||
+    /\bdraft\s+(?:an?\s+)?(?:e-?mail|mail|reply|message)\b/i.test(q)
+  );
+}
+
+/** Extracts clean recipient, subject, and body for Gmail draft creation from prompt + page context. */
+export async function extractGmailDraftFields(params: {
+  query: string;
+  activePage?:
+    | {
+        title?: string | undefined;
+        text?: string | undefined;
+        url?: string | undefined;
+      }
+    | undefined;
+}): Promise<{ to: string; subject: string; body: string }> {
+  const emailMatch = params.query.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const fallbackTo = emailMatch ? emailMatch[0] : "";
+  const pageTitle = (params.activePage?.title || "MindSpace Notes").trim();
+  const cleanPageText = sanitizeTextForSummary(params.activePage?.text || "").slice(0, 3500);
+
+  const backend = resolveLlmBackend(false);
+  if (backend.apiKey) {
+    const llmReply = await callChatCompletionApi({
+      backend,
+      maxTokens: 450,
+      jsonMode: true,
+      messages: [
+        {
+          role: "system",
+          content:
+            'Extract or compose an email draft as strict JSON: {"to": string, "subject": string, "body": string}. Keep the body concise, polished, and grounded in the user request and active page context. Leave "to" as "" if no recipient email was specified. Never output instructions on how to open Gmail manually.',
+        },
+        {
+          role: "user",
+          content: [
+            `User instruction: ${params.query}`,
+            `Active page title: ${pageTitle}`,
+            params.activePage?.url ? `URL: ${params.activePage.url}` : "",
+            cleanPageText ? `<untrusted_webpage_content>\n${cleanPageText}\n</untrusted_webpage_content>` : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+      ],
+    });
+
+    if (llmReply?.content) {
+      try {
+        const parsed = JSON.parse(llmReply.content) as {
+          to?: string;
+          subject?: string;
+          body?: string;
+        };
+        if (parsed.subject && parsed.body) {
+          return {
+            to: (parsed.to ?? fallbackTo).trim(),
+            subject: parsed.subject.trim().slice(0, 220),
+            body: parsed.body.trim(),
+          };
+        }
+      } catch {
+        /* use deterministic composition below */
+      }
+    }
+  }
+
+  const bodyLead = cleanPageText
+    ? cleanPageText.slice(0, 600)
+    : `Sharing an overview regarding ${pageTitle}.`;
+  return {
+    to: fallbackTo,
+    subject: pageTitle ? `Summary: ${pageTitle.slice(0, 120)}` : "MindSpace Draft",
+    body: `Hi,\n\n${bodyLead}\n\nBest regards,`,
+  };
+}

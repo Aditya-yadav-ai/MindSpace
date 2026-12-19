@@ -235,6 +235,21 @@ test.describe("Chrome Extension MV3 Shadow DOM Injection", () => {
       await expect(activityFeed.getByText(/completed/i).first()).toBeVisible({ timeout: 15_000 });
       await expect(page.locator("mark.mindspace-agent-highlight").first()).toBeAttached({ timeout: 10_000 });
 
+      // Verify Google Services & Agent Activity drawers open cleanly from header
+      await shadowHost.locator('[data-testid="google-services-toggle"]').click();
+      await expect(shadowHost.locator('[data-testid="google-services-drawer"]')).toBeVisible();
+      await shadowHost.locator('[data-testid="google-services-toggle"]').click();
+
+      await shadowHost.locator('[data-testid="agent-audit-toggle"]').click();
+      await expect(shadowHost.locator('[data-testid="agent-audit-drawer"]')).toBeVisible();
+      await shadowHost.locator('[data-testid="agent-audit-toggle"]').click();
+
+      // Switch back to Chat Mode and request a Gmail draft -> must show Connect Google / Gmail Draft card (never generic template)
+      await shadowHost.locator('[data-testid="agent-mode-toggle"]').click();
+      await input.fill("can u create a email and made it in draft of my mail");
+      await shadowHost.getByRole("button", { name: "Send message" }).click();
+      await expect(shadowHost.locator('[data-testid="gmail-action-card"]').last()).toBeVisible({ timeout: 15_000 });
+
       // Press Escape -> unmounts dialog cleanly and restores host page button focus
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();

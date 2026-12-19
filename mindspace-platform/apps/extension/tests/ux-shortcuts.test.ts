@@ -301,14 +301,21 @@ test("keyboard-guard isolates Spacebar and typing keys from host YouTube/documen
   assert.equal(closed, true);
 });
 
-test("slash-commands helper matches /summarize, /takeaways, /quiz, /highlight, /agent and agent-executor highlights/clears cleanly", async () => {
+test("slash-commands helper matches /summarize, /takeaways, /quiz, /highlight, /agent, /gmail, /audit and agent-executor highlights/clears cleanly", async () => {
   const slashMod = await import("../src/content/slash-commands.ts");
   const execMod = await import("../src/content/agent-executor.ts");
+  const proxyMod = await import("../src/background/api-proxy.ts");
 
-  assert.equal(slashMod.filterSlashCommands("/").length, 5);
+  assert.equal(slashMod.filterSlashCommands("/").length, 7);
   const sumMatches = slashMod.filterSlashCommands("/sum");
   assert.equal(sumMatches[0]?.command, "/summarize");
   assert.equal(slashMod.filterSlashCommands("/agent")[0]?.command, "/agent");
+  assert.equal(slashMod.filterSlashCommands("/gmail")[0]?.command, "/gmail");
+  assert.equal(slashMod.filterSlashCommands("/audit")[0]?.command, "/audit");
+
+  assert.equal(proxyMod.isAllowedProxyPath("/v1/google/status"), true);
+  assert.equal(proxyMod.isAllowedProxyPath("/v1/google/gmail/draft"), true);
+  assert.equal(proxyMod.isAllowedProxyPath("/v1/agent/audit"), true);
 
   // Minimal DOM node fake to verify safe <mark class="mindspace-agent-highlight"> creation without innerHTML
   const createdMarks: Array<{ className: string; textContent: string }> = [];

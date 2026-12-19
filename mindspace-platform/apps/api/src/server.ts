@@ -7,6 +7,7 @@ import { isAllowedCorsOrigin, resolveTenantUserId } from "./lib/security.js";
 import { registerAgentRoutes } from "./routes/agent.js";
 import { registerCalendarRoutes, type InMemoryCalendarEvent } from "./routes/calendar.js";
 import { registerCaptureRoutes, type InMemoryCaptureEntry } from "./routes/captures.js";
+import { registerGoogleRoutes } from "./routes/google.js";
 import { registerRagRoutes } from "./routes/rag.js";
 import { scrubPii } from "./services/pii-scrubber.js";
 import { RedisGateway } from "./services/redis.js";
@@ -117,6 +118,12 @@ export async function buildApiServer(opts?: {
   });
   registerCalendarRoutes(app, { memoryEvents });
   registerAgentRoutes(app, {
+    redis,
+    ...(opts?.rateLimitCapacity !== undefined
+      ? { rateLimitCapacity: opts.rateLimitCapacity }
+      : {}),
+  });
+  registerGoogleRoutes(app, {
     redis,
     ...(opts?.rateLimitCapacity !== undefined
       ? { rateLimitCapacity: opts.rateLimitCapacity }

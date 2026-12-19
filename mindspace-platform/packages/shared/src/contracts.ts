@@ -126,3 +126,50 @@ export const AgentPlanResponseSchema = z.object({
   finalReport: z.string().optional(),
 });
 export type AgentPlanResponse = z.infer<typeof AgentPlanResponseSchema>;
+
+export const GmailDraftRequestSchema = z.object({
+  to: z.string().max(320).optional(),
+  subject: z.string().max(300).optional(),
+  body: z.string().max(20_000).optional(),
+  prompt: z.string().max(4000).optional(),
+  activeCapture: ActiveCaptureContextSchema.optional(),
+});
+export type GmailDraftRequest = z.infer<typeof GmailDraftRequestSchema>;
+
+export const GmailDraftResponseSchema = z.object({
+  status: z.enum(["draft_created", "auth_required", "oauth_not_configured", "error"]),
+  draftId: z.string().optional(),
+  messageId: z.string().optional(),
+  webUrl: z.string().optional(),
+  to: z.string().optional(),
+  subject: z.string().optional(),
+  bodyPreview: z.string().optional(),
+  connectUrl: z.string().optional(),
+  message: z.string().min(1),
+});
+export type GmailDraftResponse = z.infer<typeof GmailDraftResponseSchema>;
+
+export const GoogleAuthStatusSchema = z.object({
+  configured: z.boolean(),
+  connected: z.boolean(),
+  email: z.string().optional(),
+  scopes: z.array(z.string()),
+  connectUrl: z.string().optional(),
+  services: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      connected: z.boolean(),
+    }),
+  ),
+});
+export type GoogleAuthStatus = z.infer<typeof GoogleAuthStatusSchema>;
+
+export const AuditLogEntrySchema = z.object({
+  timestamp: z.string().min(1),
+  event: z.string().min(1),
+  actor: z.string().min(1),
+  status: z.string().min(1),
+  detail: z.string(),
+});
+export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;

@@ -213,3 +213,86 @@ export async function checkApiHealth(): Promise<boolean> {
     clearTimeout(timer);
   }
 }
+
+export interface WebGoogleAuthStatus {
+  configured: boolean;
+  connected: boolean;
+  email?: string;
+  scopes: string[];
+  connectUrl?: string;
+  services: Array<{ id: string; name: string; connected: boolean }>;
+}
+
+export interface WebGmailDraftResult {
+  status: "draft_created" | "auth_required" | "oauth_not_configured" | "error";
+  draftId?: string;
+  messageId?: string;
+  webUrl?: string;
+  to?: string;
+  subject?: string;
+  bodyPreview?: string;
+  connectUrl?: string;
+  message: string;
+}
+
+export interface WebAuditEntry {
+  timestamp: string;
+  event: string;
+  actor: string;
+  status: string;
+  detail: string;
+}
+
+export async function fetchGoogleAuthStatus(): Promise<WebGoogleAuthStatus | null> {
+  try {
+    return await fetchJsonWithTimeout<WebGoogleAuthStatus>(`${API_BASE_URL}/v1/google/status`);
+  } catch {
+    return null;
+  }
+}
+
+export async function startGoogleOAuthWeb(): Promise<{ ok: boolean; authUrl?: string; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/v1/google/oauth/start`);
+    return (await res.json()) as { ok: boolean; authUrl?: string; error?: string };
+  } catch {
+    return { ok: false, error: "Could not reach MindSpace API." };
+  }
+}
+
+export async function createGmailDraftWeb(payload: {
+  to?: string;
+  subject?: string;
+  body?: string;
+}): Promise<WebGmailDraftResult> {
+  try {
+    return await fetchJsonWithTimeout<WebGmailDraftResult>(`${API_BASE_URL}/v1/google/gmail/draft`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return {
+      status: "error",
+      message: "MindSpace API is unreachable. Start apps/api before saving Gmail drafts.",
+    };
+  }
+}
+
+export async function disconnectGoogleWeb(): Promise<void> {
+  try {
+    await fetchJsonWithTimeout(`${API_BASE_URL}/v1/google/disconnect`, { method: "POST" });
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function fetchAgentAuditEntries(): Promise<WebAuditEntry[]> {
+  try {
+    const res = await fetchJsonWithTimeout<{ ok: boolean; entries: WebAuditEntry[] }>(
+      `${API_BASE_URL}/v1/agent/audit`,
+    );
+    return res.entries ?? [];
+  } catch {
+    return [];
+  }
+}

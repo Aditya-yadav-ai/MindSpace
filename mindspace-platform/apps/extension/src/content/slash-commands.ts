@@ -4,8 +4,9 @@ export interface SlashCommandItem {
   command: string;
   label: string;
   description: string;
-  mode: "chat" | "agent";
+  mode: "chat" | "agent" | "panel";
   intent?: SmartChipIntent;
+  panel?: "google" | "audit";
   goalTemplate?: string;
 }
 
@@ -47,6 +48,20 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
     description: "Plan & run a multi-step research workflow",
     mode: "agent",
     goalTemplate: "Scan sections, highlight key takeaways, and save a structured note.",
+  },
+  {
+    command: "/gmail",
+    label: "Create Gmail Draft",
+    description: "Save an email draft directly to Gmail Drafts",
+    mode: "chat",
+    goalTemplate: "Create an email draft summarizing this page and save it in my Gmail drafts.",
+  },
+  {
+    command: "/audit",
+    label: "Agent Activity & Audit",
+    description: "Inspect agent runs, Gmail executions, and audit_trail.jsonl",
+    mode: "panel",
+    panel: "audit",
   },
 ];
 

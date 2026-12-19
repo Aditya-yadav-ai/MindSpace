@@ -6,6 +6,10 @@ import {
   AgentPlanRequestSchema,
   AgentPlanResponseSchema,
   ApiProxyRequestSchema,
+  AuditLogEntrySchema,
+  GmailDraftRequestSchema,
+  GmailDraftResponseSchema,
+  GoogleAuthStatusSchema,
   HealthResponseSchema,
   ListTabsMessageSchema,
   SeekVideoMessageSchema,
@@ -191,6 +195,59 @@ test("AgentActionStepSchema, AgentPlanRequestSchema, and AgentPlanResponseSchema
         },
       ],
       finalReport: "Planned 2 safe steps.",
+    }).success,
+    true,
+  );
+});
+
+test("GmailDraftRequestSchema, GmailDraftResponseSchema, GoogleAuthStatusSchema, and AuditLogEntrySchema validate strictly", () => {
+  assert.equal(
+    GmailDraftRequestSchema.safeParse({
+      to: "alex@example.com",
+      subject: "MindSpace Overview",
+      body: "Sharing a quick summary of MindSpace.",
+    }).success,
+    true,
+  );
+
+  assert.equal(
+    GmailDraftRequestSchema.safeParse({
+      prompt: "can u create a email and made it in draft of my mail",
+    }).success,
+    true,
+  );
+
+  assert.equal(
+    GmailDraftResponseSchema.safeParse({
+      status: "draft_created",
+      draftId: "r123456",
+      messageId: "m7890",
+      webUrl: "https://mail.google.com/mail/u/0/#drafts/m7890",
+      to: "alex@example.com",
+      subject: "MindSpace Overview",
+      bodyPreview: "Sharing a quick summary of MindSpace.",
+      message: "Gmail draft saved.",
+    }).success,
+    true,
+  );
+
+  assert.equal(
+    GoogleAuthStatusSchema.safeParse({
+      configured: false,
+      connected: false,
+      scopes: [],
+      services: [{ id: "gmail", name: "Gmail", connected: false }],
+    }).success,
+    true,
+  );
+
+  assert.equal(
+    AuditLogEntrySchema.safeParse({
+      timestamp: "2026-12-19T12:00:00.000Z",
+      event: "gmail_draft_created",
+      actor: "gmail-agent",
+      status: "completed",
+      detail: "Draft r123456 created for alex@example.com",
     }).success,
     true,
   );

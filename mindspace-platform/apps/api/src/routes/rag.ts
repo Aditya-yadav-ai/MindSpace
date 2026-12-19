@@ -10,10 +10,12 @@ import {
   resolveTenantUserId,
 } from "../lib/security.js";
 import { computeRagCacheKey, RAG_CACHE_TTL_SECONDS, SemanticRagCache } from "../services/cache.js";
+import { executeUserGmailDraft } from "../services/google-oauth.js";
 import {
   detectPromptMode,
   generateEmbedding,
   isConversationalGreeting,
+  isGmailDraftIntent,
   streamSynthesisWithLlm,
   synthesizeRagAnswerWithLlm,
 } from "../services/llm.js";
@@ -82,6 +84,42 @@ export function registerRagRoutes(
         modelUsed: chat.modelUsed,
         answer: chat.answer,
         citations: [],
+      };
+    }
+
+    // 1b. Gmail Draft Intent -> execute real Gmail drafts.create (never output manual copy-paste template)
+    if (isGmailDraftIntent(data.query)) {
+      void reply.header("X-MindSpace-Cache", "BYPASS");
+      const draftResult = await executeUserGmailDraft({
+        userId,
+        prompt: data.query,
+        activePage: active,
+      });
+      if (draftResult.status === "draft_created") {
+        const answer = [
+          `**Saved to Gmail Drafts**`,
+          `- **To:** ${draftResult.to || "(blank recipient — open in Gmail to add)"}`,
+          `- **Subject:** ${draftResult.subject || "MindSpace Draft"}`,
+          `- **Draft ID:** \`${draftResult.draftId}\``,
+          ``,
+          `${draftResult.bodyPreview ?? ""}`,
+        ].join("\n");
+        return {
+          ok: true,
+          mode: "gmail_draft_created",
+          modelUsed: "gmail-api-v1",
+          answer,
+          citations: [],
+          gmailDraft: draftResult,
+        };
+      }
+      return {
+        ok: true,
+        mode: `gmail_${draftResult.status}`,
+        modelUsed: "gmail-oauth-gate",
+        answer: `**Connect Google Account Required**\n- ${draftResult.message}`,
+        citations: [],
+        googleAction: draftResult,
       };
     }
 
@@ -268,6 +306,56 @@ export function registerRagRoutes(
     const { userId, data } = reqCtx;
 
     const active = data.activeCapture ?? data.activePage;
+
+    if (isGmailDraftIntent(data.query)) {
+      const draftResult = await executeUserGmailDraft({
+        userId,
+        prompt: data.query,
+        activePage: active,
+      });
+      const answer =
+        draftResult.status === "draft_created"
+          ? [
+              `**Saved to Gmail Drafts**`,
+              `- **To:** ${draftResult.to || "(blank recipient — open in Gmail to add)"}`,
+              `- **Subject:** ${draftResult.subject || "MindSpace Draft"}`,
+              `- **Draft ID:** \`${draftResult.draftId}\``,
+              ``,
+              `${draftResult.bodyPreview ?? ""}`,
+            ].join("\n")
+          : `**Connect Google Account Required**\n- ${draftResult.message}`;
+
+      reply.hijack();
+      const originHeader = request.headers.origin;
+      const streamHeaders: Record<string, string> = {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+        "X-MindSpace-Cache": "BYPASS",
+      };
+      if (originHeader && isAllowedCorsOrigin(originHeader)) {
+        streamHeaders["Access-Control-Allow-Origin"] = originHeader;
+        streamHeaders["Vary"] = "Origin";
+      }
+      reply.raw.writeHead(200, streamHeaders);
+      reply.raw.write(`data: ${JSON.stringify({ token: answer })}\n\n`);
+      reply.raw.write(
+        `data: ${JSON.stringify({
+          done: true,
+          cached: false,
+          modelUsed: draftResult.status === "draft_created" ? "gmail-api-v1" : "gmail-oauth-gate",
+          intent: "chat",
+          answer,
+          ...(draftResult.status === "draft_created"
+            ? { gmailDraft: draftResult }
+            : { googleAction: draftResult }),
+        })}\n\n`,
+      );
+      reply.raw.end();
+      return;
+    }
+
     const rawMode = data.intent ?? data.promptMode;
     const resolvedMode =
       rawMode && rawMode !== "chat" && rawMode !== "general"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Activity,
   CalendarClock,
   GitFork,
   Keyboard,
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/chat", label: "RAG Chat", icon: MessageSquareQuote },
   { href: "/graph", label: "Knowledge Graph", icon: GitFork },
   { href: "/calendar", label: "Calendar", icon: CalendarClock },
+  { href: "/activity", label: "Google & Activity", icon: Activity },
 ] as const;
 
 export function WorkspaceShell({

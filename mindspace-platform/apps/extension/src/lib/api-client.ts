@@ -3,7 +3,11 @@ import {
   type AdditionalTabContext,
   type AgentPlanRequest,
   type AgentPlanResponse,
+  type AuditLogEntry,
   type CapturePayload,
+  type GmailDraftRequest,
+  type GmailDraftResponse,
+  type GoogleAuthStatus,
   type SmartChipIntent,
   type SseEventFrame,
 } from "@mindspace/shared";
@@ -253,6 +257,18 @@ function detectClientIntent(query: string, explicit?: SmartChipIntent): SmartChi
   return explicit ?? "chat";
 }
 
+function isClientGmailDraftIntent(query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return false;
+  return (
+    /\b(?:create|make|write|save|compose|prepare|put|draft)\b.*\b(?:e-?mail|mail|gmail)\b.*\bdraft\b/i.test(
+      q,
+    ) ||
+    /\b(?:e-?mail|mail|gmail)\b.*\b(?:draft|in draft|to draft)\b/i.test(q) ||
+    /\bdraft\s+(?:an?\s+)?(?:e-?mail|mail|reply|message)\b/i.test(q)
+  );
+}
+
 function buildLocalIntentFallback(params: {
   intent: SmartChipIntent;
   title: string;
@@ -347,7 +363,12 @@ export async function askChatViaApi(params: {
     url: string;
     screenshotDataUrl?: string | undefined;
   };
-}): Promise<{ answer: string; modelUsed: string }> {
+}): Promise<{
+  answer: string;
+  modelUsed: string;
+  gmailDraft?: GmailDraftResponse | undefined;
+  googleAction?: GmailDraftResponse | undefined;
+}> {
   const intent = detectClientIntent(params.query, params.intent);
   const res = await proxyFetch("/v1/rag/synthesize", {
     method: "POST",
@@ -368,16 +389,33 @@ export async function askChatViaApi(params: {
       const data = JSON.parse(res.bodyText) as {
         answer?: string;
         modelUsed?: string;
+        gmailDraft?: GmailDraftResponse;
+        googleAction?: GmailDraftResponse;
       };
       if (data.answer) {
         return {
           answer: data.answer,
           modelUsed: data.modelUsed ?? "rag-llm",
+          gmailDraft: data.gmailDraft,
+          googleAction: data.googleAction,
         };
       }
     } catch {
       /* fallback below */
     }
+  }
+
+  if (isClientGmailDraftIntent(params.query)) {
+    const gate: GmailDraftResponse = {
+      status: "oauth_not_configured",
+      message:
+        "Connect Google OAuth first in Google Services (Mail icon) and ensure MindSpace API (:3001) is running with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET configured.",
+    };
+    return {
+      answer: `**Connect Google Account Required**\n- ${gate.message}`,
+      modelUsed: "gmail-oauth-gate",
+      googleAction: gate,
+    };
   }
 
   return {
@@ -405,7 +443,12 @@ export async function askChatStreamViaApi(params: {
   };
   signal?: AbortSignal | undefined;
   onToken: (delta: string) => void;
-}): Promise<{ answer: string; modelUsed: string }> {
+}): Promise<{
+  answer: string;
+  modelUsed: string;
+  gmailDraft?: GmailDraftResponse | undefined;
+  googleAction?: GmailDraftResponse | undefined;
+}> {
   const intent = detectClientIntent(params.query, params.intent);
   const payloadStr = JSON.stringify({
     query: params.query,
@@ -418,7 +461,12 @@ export async function askChatStreamViaApi(params: {
   });
 
   if (typeof chrome !== "undefined" && chrome.runtime?.connect) {
-    const portResult = await new Promise<{ answer: string; modelUsed: string } | null>((resolve) => {
+    const portResult = await new Promise<{
+      answer: string;
+      modelUsed: string;
+      gmailDraft?: GmailDraftResponse | undefined;
+      googleAction?: GmailDraftResponse | undefined;
+    } | null>((resolve) => {
       try {
         const port = chrome.runtime.connect({ name: "mindspace-sse-proxy" });
         let acc = "";
@@ -446,7 +494,14 @@ export async function askChatStreamViaApi(params: {
         port.onMessage.addListener(
           (msg: {
             type?: string;
-            frame?: { token?: string; done?: boolean; modelUsed?: string; answer?: string };
+            frame?: {
+              token?: string;
+              done?: boolean;
+              modelUsed?: string;
+              answer?: string;
+              gmailDraft?: GmailDraftResponse;
+              googleAction?: GmailDraftResponse;
+            };
           }) => {
             if (settled) return;
             if (msg.type === "frame" && msg.frame) {
@@ -460,6 +515,8 @@ export async function askChatStreamViaApi(params: {
                 resolve({
                   answer: msg.frame.answer || acc,
                   modelUsed: msg.frame.modelUsed || modelUsed,
+                  gmailDraft: msg.frame.gmailDraft,
+                  googleAction: msg.frame.googleAction,
                 });
               }
             } else if (msg.type === "end") {
@@ -508,6 +565,8 @@ export async function askChatStreamViaApi(params: {
     let acc = "";
     let finalAnswer = "";
     let modelUsed = "sse-stream";
+    let gmailDraft: GmailDraftResponse | undefined;
+    let googleAction: GmailDraftResponse | undefined;
     for (const frame of parseSseDataBlocks(res.bodyText)) {
       if (typeof frame["token"] === "string") {
         acc += frame["token"];
@@ -516,10 +575,12 @@ export async function askChatStreamViaApi(params: {
       if (frame["done"] === true) {
         if (typeof frame["modelUsed"] === "string") modelUsed = frame["modelUsed"];
         if (typeof frame["answer"] === "string") finalAnswer = frame["answer"];
+        if (frame["gmailDraft"]) gmailDraft = frame["gmailDraft"] as GmailDraftResponse;
+        if (frame["googleAction"]) googleAction = frame["googleAction"] as GmailDraftResponse;
       }
     }
     if (finalAnswer || acc) {
-      return { answer: finalAnswer || acc, modelUsed };
+      return { answer: finalAnswer || acc, modelUsed, gmailDraft, googleAction };
     }
   }
 
@@ -582,4 +643,61 @@ export async function planAgentTaskViaApi(
     ],
     finalReport: "Completed local offline browser agent execution.",
   };
+}
+
+export async function getGoogleStatusViaExtension(): Promise<GoogleAuthStatus | null> {
+  const res = await proxyFetch("/v1/google/status", { method: "GET" });
+  if (!res.ok || !res.bodyText) return null;
+  try {
+    return JSON.parse(res.bodyText) as GoogleAuthStatus;
+  } catch {
+    return null;
+  }
+}
+
+export async function startGoogleOAuthViaExtension(): Promise<{ ok: boolean; authUrl?: string; error?: string }> {
+  const res = await proxyFetch("/v1/google/oauth/start", { method: "GET" });
+  if (!res.bodyText) return { ok: false, error: "Could not reach local MindSpace API." };
+  try {
+    return JSON.parse(res.bodyText) as { ok: boolean; authUrl?: string; error?: string };
+  } catch {
+    return { ok: false, error: "Invalid response from Google OAuth endpoint." };
+  }
+}
+
+export async function createGmailDraftViaExtension(
+  payload: GmailDraftRequest,
+): Promise<GmailDraftResponse> {
+  const res = await proxyFetch("/v1/google/gmail/draft", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (res.bodyText) {
+    try {
+      return JSON.parse(res.bodyText) as GmailDraftResponse;
+    } catch {
+      /* fallback below */
+    }
+  }
+  return {
+    status: "error",
+    message: "Could not reach local MindSpace API (:3001) to create Gmail draft.",
+  };
+}
+
+export async function disconnectGoogleViaExtension(): Promise<boolean> {
+  const res = await proxyFetch("/v1/google/disconnect", { method: "POST" });
+  return res.ok;
+}
+
+export async function getAgentAuditLogsViaExtension(): Promise<AuditLogEntry[]> {
+  const res = await proxyFetch("/v1/agent/audit", { method: "GET" });
+  if (!res.ok || !res.bodyText) return [];
+  try {
+    const parsed = JSON.parse(res.bodyText) as { ok?: boolean; entries?: AuditLogEntry[] };
+    return parsed.entries ?? [];
+  } catch {
+    return [];
+  }
 }

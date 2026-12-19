@@ -10,7 +10,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/api.test.mjs tests/llm.test.ts tests/security.test.ts tests/agent.test.ts"
+    "test": "tsx --test tests/api.test.mjs tests/llm.test.ts tests/security.test.ts tests/agent.test.ts tests/google.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",

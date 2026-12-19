@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bot,
   Camera,
   Crop,
@@ -6,6 +7,7 @@ import {
   GripHorizontal,
   LoaderCircle,
   LocateFixed,
+  Mail,
   MessageSquare,
   Plus,
   Quote,
@@ -20,6 +22,7 @@ import type {
   AdditionalTabContext,
   AgentActionStep,
   DetectedTaskProposal,
+  GmailDraftResponse,
   SmartChipIntent,
 } from "@mindspace/shared";
 
@@ -35,7 +38,10 @@ import { cropDataUrlRegion, type DomRegionRect } from "../lib/region-crop.js";
 import { clearAgentHighlights, executeAgentStepLocally } from "./agent-executor.js";
 import { AgentActivityFeed } from "./components/AgentActivityFeed.js";
 import { AssistantMessageCard } from "./components/AssistantMessageCard.js";
+import { AuditActivityDrawer } from "./components/AuditActivityDrawer.js";
 import { ContextPill } from "./components/ContextPill.js";
+import { GmailActionCard } from "./components/GmailActionCard.js";
+import { GoogleServicesDrawer } from "./components/GoogleServicesDrawer.js";
 import { SlashCommandMenu } from "./components/SlashCommandMenu.js";
 import { SmartChips } from "./components/SmartChips.js";
 import { TabCompareDrawer } from "./components/TabCompareDrawer.js";
@@ -66,6 +72,8 @@ interface OverlayMessage {
   content: string;
   topics?: string[] | undefined;
   saved?: boolean | undefined;
+  gmailDraft?: GmailDraftResponse | undefined;
+  googleAction?: GmailDraftResponse | undefined;
 }
 
 interface OverlayPosition {
@@ -115,6 +123,7 @@ export function ShadowOverlay({
   const [errorNote, setErrorNote] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
   const [overlayMode, setOverlayMode] = useState<"chat" | "agent">("chat");
+  const [activeDrawer, setActiveDrawer] = useState<"none" | "google" | "audit">("none");
   const [selectedQuote, setSelectedQuote] = useState<string | undefined>(undefined);
   const [agentWorkflow, setAgentWorkflow] = useState<{
     goal: string;
@@ -497,6 +506,8 @@ export function ShadowOverlay({
               role: "assistant",
               content: reply.answer,
               topics,
+              gmailDraft: reply.gmailDraft,
+              googleAction: reply.googleAction,
             },
           ],
           30,
@@ -672,6 +683,10 @@ export function ShadowOverlay({
   function handleSlashCommandSelect(cmd: SlashCommandItem) {
     setChatInput("");
     setSlashIndex(0);
+    if (cmd.mode === "panel") {
+      setActiveDrawer(cmd.panel === "google" ? "google" : "audit");
+      return;
+    }
     if (cmd.mode === "agent") {
       void runAgentWorkflow(cmd.goalTemplate || cmd.label);
       return;
@@ -848,6 +863,36 @@ export function ShadowOverlay({
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
+              data-testid="google-services-toggle"
+              onClick={() => setActiveDrawer((d) => (d === "google" ? "none" : "google"))}
+              aria-label="Google Services and Gmail"
+              title="Google Services (Gmail Drafts & OAuth)"
+              className={`grid size-7 place-items-center rounded-lg border transition-colors ${
+                activeDrawer === "google"
+                  ? "border-rose-400/50 bg-rose-500/20 text-rose-200"
+                  : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Mail className="size-3.5" />
+            </button>
+
+            <button
+              type="button"
+              data-testid="agent-audit-toggle"
+              onClick={() => setActiveDrawer((d) => (d === "audit" ? "none" : "audit"))}
+              aria-label="Agent Activity and Audit Logs"
+              title="Agent Activity & Audit Trail"
+              className={`grid size-7 place-items-center rounded-lg border transition-colors ${
+                activeDrawer === "audit"
+                  ? "border-indigo-400/50 bg-indigo-500/20 text-indigo-200"
+                  : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Activity className="size-3.5" />
+            </button>
+
+            <button
+              type="button"
               onClick={handleNewChat}
               aria-label="New Chat"
               title="New Chat"
@@ -935,6 +980,19 @@ export function ShadowOverlay({
             </div>
           )}
 
+          {activeDrawer === "google" && (
+            <GoogleServicesDrawer
+              pageTitle={title}
+              pageText={capturedText}
+              pageUrl={pageUrl}
+              onClose={() => setActiveDrawer("none")}
+            />
+          )}
+
+          {activeDrawer === "audit" && (
+            <AuditActivityDrawer onClose={() => setActiveDrawer("none")} />
+          )}
+
           {/* Conversation Messages */}
           <div className="space-y-3">
             {messages.length === 0 && !streamingContent && !thinkingLabel && (
@@ -952,14 +1010,21 @@ export function ShadowOverlay({
                   </div>
                 </div>
               ) : (
-                <AssistantMessageCard
-                  key={msg.id}
-                  content={msg.content}
-                  topics={msg.topics}
-                  saved={msg.saved}
-                  onSeekVideo={handleSeekVideo}
-                  onSaveNote={(text) => saveTextToMemory(text, msg.id)}
-                />
+                <div key={msg.id} className="space-y-2">
+                  <AssistantMessageCard
+                    content={msg.content}
+                    topics={msg.topics}
+                    saved={msg.saved}
+                    onSeekVideo={handleSeekVideo}
+                    onSaveNote={(text) => saveTextToMemory(text, msg.id)}
+                  />
+                  {(msg.gmailDraft || msg.googleAction) && (
+                    <GmailActionCard
+                      result={(msg.gmailDraft ?? msg.googleAction)!}
+                      onOpenGooglePanel={() => setActiveDrawer("google")}
+                    />
+                  )}
+                </div>
               ),
             )}
 

@@ -151,6 +151,7 @@ function ContentController({ shadowHost }: { shadowHost: HTMLElement }) {
         chrome.runtime.sendMessage(
           { type: "MINDSPACE_CAPTURE_VISIBLE_TAB" },
           (res?: { screenshotDataUrl?: string }) => {
+            void chrome.runtime.lastError;
             openWithFocusSave({
               kind: "overlay",
               mode: "page",

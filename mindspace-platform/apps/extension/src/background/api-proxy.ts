@@ -12,6 +12,11 @@ const ALLOWED_PROXY_PATHS = [
   "/v1/rag/search",
   "/v1/calendar",
   "/v1/agent/plan",
+  "/v1/agent/audit",
+  "/v1/google/status",
+  "/v1/google/oauth/start",
+  "/v1/google/gmail/draft",
+  "/v1/google/disconnect",
   "/v1/metrics",
 ];
 
