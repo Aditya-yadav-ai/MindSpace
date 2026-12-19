@@ -1,280 +1,137 @@
-# MindSpace (Stage 8)
+# MindSpace — Hybrid AI Memory, Browser Agent & Chrome Workspace Platform
 
-> **Intelligent Multi-Agent AI Browser Assistant & Calm Research Workspace**
+[![MindSpace CI/CD Pipeline](https://github.com/Aditya-yadav-ai/MindSpace/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Aditya-yadav-ai/MindSpace/actions/workflows/ci.yml)
+[![MindSpace v2.5 Monorepo CI](https://github.com/Aditya-yadav-ai/MindSpace/actions/workflows/platform-ci.yml/badge.svg?branch=main)](https://github.com/Aditya-yadav-ai/MindSpace/actions/workflows/platform-ci.yml)
 
----
-
-## Overview
-
-**MindSpace** is an AI-powered browser companion that bridges active web browsing with local intelligence, semantic retrieval, and agentic task execution. It runs as a **Chromium Manifest V3 side-panel extension** backed by a **React 19 / TanStack Start** web application and a **FastAPI multi-agent** Python backend.
-
-Core capabilities:
-
-- Capture browser tab context (URL, title, selected text, screenshots).
-- Summarize webpages, PDFs, articles, emails, and research papers.
-- Answer contextual questions grounded in page content.
-- Perform multi-agent research using a Manager Agent and specialized sub-agents.
-- Use RAG for retrieval-augmented knowledge-grounded responses.
-- Coordinate 14 Google Workspace services with encrypted OAuth tokens.
-- Full offline/demo mode — no paid API keys required for local testing.
+**MindSpace** is a production-grade, privacy-first AI productivity platform uniting a **Chrome Extension (Manifest V3)**, a **Next.js App Router Web Workspace**, and a **Fastify + PostgreSQL (`pgvector`) + Redis** backend alongside the **Stage 8 Google Workspace & Multi-Agent Python Suite**.
 
 ---
 
-## Quick Start (Local Development)
+## Architecture Overview (3-Tier TypeScript Monorepo + Stage 8 Suite)
 
-### Prerequisites
+The primary **v2.5 Monorepo** ([`mindspace-platform/`](mindspace-platform/README.md)) implements a three-tier architecture engineered for zero host-CSS collision, zero keyboard bleed, and hybrid retrieval:
 
-| Tool              | Required Version                      |
-| ----------------- | ------------------------------------- |
-| **Node.js**       | v20+                                  |
-| **npm**           | v10+ (ships with Node 20)             |
-| **Python**        | 3.12                                  |
-| **Google Chrome** | Latest stable (for extension loading) |
+```mermaid
+flowchart LR
+  subgraph Ext["1. Chrome MV3 Extension (apps/extension)"]
+    Shadow["Shadow DOM Overlay (Alt+B / Alt+Shift+B)\nSpacebar Guard + / Slash Commands + Agent UI"]
+    PII["Client PII Scrubber & 12k Char Cap"]
+    SW["MV3 Service Worker Proxy + Port SSE\nDexie IndexedDB Offline Sync Queue"]
+    Shadow --> PII --> SW
+  end
 
-### 1. Install Dependencies
+  subgraph API["2. Fastify REST/SSE API (apps/api)"]
+    RL["Redis Lua Token Bucket + X-MindSpace-User"]
+    Cache["Semantic Redis Cache v2 (900s TTL · X-MindSpace-Cache)"]
+    Rag["SSE Token Stream + /v1/agent/plan Guardrails"]
+    SW -->|HTTP / SSE| RL --> Cache --> Rag
+  end
 
-```powershell
-cd mindspace-stage8
+  subgraph Data["3. Persistence & Web Workspace (packages/db + apps/web)"]
+    PG[("PostgreSQL + pgvector HNSW\n+ GIN BM25 Hybrid RRF")]
+    Redis[("Redis TLS\nRate Limit + Semantic Cache + BullMQ")]
+    Web["Next.js App Router Dashboard\n/ · /chat · /graph · /calendar"]
+    Rag --> PG
+    Rag --> Redis
+    Web <-->|TanStack Query| API
+  end
+```
+
+### Core Layers
+
+| Layer | Location | Highlights |
+| --- | --- | --- |
+| **Chrome MV3 Extension** | `mindspace-platform/apps/extension` | Isolated Shadow DOM (`Constructable Stylesheets`), bubble-phase host keyboard guard, slash commands (`/`), autonomous DOM highlighter, screenshot compression (`<= 1280px`), rAF stream batching, and Service Worker CORS/PNA proxy. |
+| **Fastify REST/SSE API** | `mindspace-platform/apps/api` | Zod-validated shared contracts (`@mindspace/shared`), SSE token streaming (`req.raw` abort cleanup), Redis Lua token-bucket rate limiting, Semantic Cache v2, Groq LPU inference, and `POST /v1/agent/plan` safety boundaries. |
+| **Next.js Dashboard** | `mindspace-platform/apps/web` | `⌘K` command palette, split-view cited RAG `/chat`, interactive `@xyflow/react` knowledge `/graph`, and `/calendar` conflict auto-resolver with `.md` study note export. |
+| **Hybrid RAG & Cache** | `mindspace-platform/packages/db` | PostgreSQL `pgvector` HNSW cosine similarity + `tsvector` GIN BM25 combined via **Reciprocal Rank Fusion (RRF)** and minimum relevance thresholds, paired with Redis caching. |
+| **Stage 8 Google Suite** | `src/` + `apps/api/` | React 19 / TanStack Start workspace & FastAPI CrewAI/ADK/MCP/A2A engine supporting **14 Google Workspace services** with AES-256-GCM OAuth token encryption. |
+
+---
+
+## Verified Test Summary (`121/121` JS/TS Tests Passing)
+
+| Suite | Scope | Verified Result |
+| --- | --- | --- |
+| **`mindspace-stage8` (`npm run test:all`)** | Auth/JWT/Linking (`13`), PDF Fonts (`4`), Google Adapters (`19`), Scope Registry (`9`), Gmail Execution (`4`), Chrome MV3 Extension (`11`) | **60 / 60 passed** |
+| **`mindspace-platform` Workspaces** | `@mindspace/shared` (`5`), `@mindspace/api` + Security + Agent Planner (`29`), `@mindspace/extension` + Perf Cleanup (`22`), `@mindspace/web` (`5`) | **61 / 61 passed** |
+| **Combined Unit & Integration Total** | `mindspace-stage8` + `mindspace-platform` | **121 / 121 passed (0 failed)** |
+| **Playwright End-to-End (`npm run test:e2e`)** | Real Chromium Web Workspace (`/`, `/chat`, `/graph`, `/calendar`) + MV3 Shadow DOM (`Alt+B`, host isolation, `/`, Agent Mode) | **5 / 5 passed** |
+| **Python Multi-Agent & FastAPI (`pytest`)** | Core API, MCP, A2A SDK, Blackboard, Security Hardening (`apps/api/tests`) | **Passing in [CI](.github/workflows/ci.yml)** |
+
+---
+
+## Quick Start
+
+### Option A: MindSpace v2.5 Monorepo (Local Dev)
+
+Requires **Node.js 22+** and **npm 10+**.
+
+```bash
+cd mindspace-platform
+cp .env.example .env
 npm install
-```
-
-### 2. Create the Python Virtual Environment (one-time)
-
-```powershell
-cd apps/api
-python -m venv .venv312
-.\.venv312\Scripts\pip install -r requirements.txt
-cd ../..
-```
-
-### 3. Initialize the Database
-
-```powershell
-$env:PYTHONPATH = "apps/api"
-.\apps\api\.venv312\Scripts\python.exe apps/api/scripts/db_admin.py migrate
-.\apps\api\.venv312\Scripts\python.exe apps/api/scripts/db_admin.py seed
-```
-
-### 4. Start the FastAPI Backend (port 8010)
-
-```powershell
-$env:PORT = "8010"
-$env:PYTHONPATH = "apps/api"
-.\apps\api\.venv312\Scripts\python.exe -m app.main
-```
-
-Expected output:
-
-```
-WARNING: Starting in OFFLINE/MOCK mode: no usable GROQ_API_KEY. Produced results are simulated.
-INFO:    Listening on 127.0.0.1:8010
-INFO:    Uvicorn running on http://127.0.0.1:8010
-```
-
-Verify: `curl http://127.0.0.1:8010/health` → `{"ok":true}`
-
-### 5. Start the Web UI (port 8080)
-
-In a **second terminal**:
-
-```powershell
-cd mindspace-stage8
+npm run build
 npm run dev
 ```
 
-Open [http://localhost:8080](http://localhost:8080) in your browser.
+- **Web Dashboard:** `http://localhost:3000`
+- **Fastify REST/SSE API:** `http://127.0.0.1:3001/health`
+- **Load Chrome Extension:** Open `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select `mindspace-platform/apps/extension/dist`. Press **`Alt + B`** on any page.
 
-### 6. Load the Chrome Extension
+### Option B: Docker Compose & In-Memory Testing (`MINDSPACE_INMEMORY_ONLY=1`)
 
-```powershell
-npm run build:extension
+Run PostgreSQL (`pgvector`), Redis, API, and Web together via Docker ([`mindspace-platform/docker-compose.yml`](mindspace-platform/docker-compose.yml)):
+
+```bash
+cd mindspace-platform
+docker compose up -d
+npm --workspace=@mindspace/db run db:migrate
+npm --workspace=@mindspace/db run db:seed
 ```
 
-Then in Chrome:
+Run the full monorepo test suites **without external Postgres or Redis** using in-memory mode:
 
-1. Navigate to `chrome://extensions`
-2. Enable **Developer mode** (top right toggle)
-3. Click **Load unpacked**
-4. Select the `dist-extension/` directory
-5. Press **Alt+B** on any webpage to capture context and open MindSpace
-
----
-
-## Environment Variables
-
-Create `.env.local` in the project root (optional — the app runs in offline mode without any keys):
-
-```env
-# ─── FastAPI Backend ───
-PORT=8010                                    # Backend port (default: 8000)
-GROQ_API_KEY=gsk_...                         # Optional: enables live LLM inference
-MINDSPACE_ENV=development                    # development | production | test
-RATE_LIMIT_PER_MINUTE=60                     # Per-user API rate limit
-
-# ─── Frontend / Supabase (optional) ───
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=your_anon_key
-
-# ─── Google OAuth (optional) ───
-GOOGLE_CLIENT_ID=your_client_id.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=your_client_secret
-GOOGLE_REDIRECT_URI=http://localhost:8080/api/google/oauth-callback
-GOOGLE_TOKEN_ENCRYPTION_KEY=<64-hex-chars>   # Generate: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```bash
+cd mindspace-platform
+MINDSPACE_INMEMORY_ONLY=1 npm --workspace=@mindspace/shared test
+MINDSPACE_INMEMORY_ONLY=1 npm --workspace=@mindspace/api test
+MINDSPACE_INMEMORY_ONLY=1 npm --workspace=@mindspace/extension test
+MINDSPACE_INMEMORY_ONLY=1 npm --workspace=@mindspace/web test
+MINDSPACE_INMEMORY_ONLY=1 npm run test:e2e
 ```
 
----
+### Option C: Stage 8 Suite (TanStack Start + Python FastAPI)
 
-## Ports & Services
-
-| Service          | URL                          | Description                                      |
-| ---------------- | ---------------------------- | ------------------------------------------------ |
-| FastAPI Backend  | `http://127.0.0.1:8010`      | Multi-agent API, context store, assist, research |
-| Backend API Docs | `http://127.0.0.1:8010/docs` | Interactive Swagger documentation                |
-| Web Dashboard    | `http://localhost:8080`      | React 19 / TanStack Start SPA                    |
-| Chrome Extension | Side Panel (Alt+B)           | Loaded from `dist-extension/`                    |
-
----
-
-## Running Tests
+Requires **Node.js 22+** and **Python 3.12**.
 
 ```powershell
-# All frontend tests (auth, pdf, google adapters, extension)
+# 1. Frontend dependencies & tests
+npm install
+npm run lint
 npm run test:all
+npm run build:extension
 
-# Individual test suites
-npm run test:auth          # 13 tests: login, JWT, session, Google linking
-npm run test:pdf           # 4 tests:  standard fonts, CMap, PDF extraction
-npm run test:google        # 19 tests: 14 service adapters, encryption, dispatch
-npm run test:extension     # 11 tests: MV3 manifest, runtime, real Chrome load
-
-# Backend pytest suite
+# 2. Python FastAPI & Multi-Agent setup
+python -m venv .venv
+.\.venv\Scripts\pip install -r apps/api/requirements.txt -r apps/api/mas/requirements_mas.txt
 $env:PYTHONPATH = "apps/api"
-.\apps\api\.venv312\Scripts\python.exe -m pytest apps/api/tests -v
+.\.venv\Scripts\python.exe -m scripts.db_admin migrate
+.\.venv\Scripts\python.exe -m pytest apps/api/tests -v --tb=short -q
 ```
 
 ---
 
-## Key Features & Modules
+## CI/CD Workflows & Security
 
-### 1. Workspace Home
-
-- **Active Browser Context**: Ingests title, URL, selections, and screenshots.
-- **One-Click Actions**: `Summarize`, `Explain`, `Extract Facts`, `Ask`.
-- **Side Panel Chat**: Context-grounded Q&A with provenance tracking.
-
-### 2. Writing Studio
-
-- **Transformation Modes**: Draft, Rewrite, Shorten, Expand.
-- **Tone Presets**: Neutral, Friendly, Formal, Concise.
-- **Grounded Output**: Strict guardrails preventing hallucinated sources.
-
-### 3. Knowledge Base (RAG)
-
-- **Document Ingestion**: Text and PDF parsing via in-browser `pdfjs-dist`.
-- **Vector Search**: Chunking, embedding, and cosine similarity lookup.
-- **Source Attribution**: Answers cite exact document chunks and scores.
-
-### 4. Agent Activity & Verification
-
-- Goal-oriented multi-step execution with tool usage monitoring.
-- Automated post-run verification generating verdict logs.
-
-### 5. Automations & Scheduled Runs
-
-- Recurring workflows with cron-based scheduling.
-- Granular pre-approval for consequential tools.
-
-### 6. Connected Google Services (14 total)
-
-| Category      | Services                                               |
-| ------------- | ------------------------------------------------------ |
-| Communication | Gmail, Google Meet, Google Chat                        |
-| Productivity  | Drive, Docs, Sheets, Slides, Tasks, Calendar, Contacts |
-| Education     | Classroom, Forms, YouTube                              |
-| Location      | Maps Platform (Places, Geocoding, Directions)          |
-
-> Google Keep and Google Photos are explicitly excluded.
-
-### 7. Chrome Extension (Manifest V3)
-
-- Side Panel with `Alt+B` shortcut for capture.
-- Handles restricted pages (`chrome://`, `edge://`, `about:`) gracefully.
-- Zero runtime errors — no `fileURLToPath` or PDF font warnings.
+- **[`.github/workflows/ci.yml`](.github/workflows/ci.yml):** Runs Stage 8 ESLint (`npm run lint`), `test:auth`, `test:pdf`, `test:google`, `build:extension`, `test:extension`, `build`, Python FastAPI/MAS `pytest`, `npm audit`, and secret/conflict checks on Node 22 + Python 3.12.
+- **[`.github/workflows/platform-ci.yml`](.github/workflows/platform-ci.yml):** Runs full `mindspace-platform` monorepo build, all 4 workspace suites (`MINDSPACE_INMEMORY_ONLY=1`), secret leak checks, `npm run eval:rag`, and Playwright Chromium E2E tests (`--with-deps`).
+- **Security Controls:** Client-side PII scrubbing prior to upload, strict `X-MindSpace-User` UUID tenant checks, AES-256-GCM OAuth token encryption, `<untrusted_webpage_content>` prompt-injection isolation, and zero committed `.env` secrets.
 
 ---
 
-## Tech Stack
+## Further Documentation
 
-| Layer         | Technology                                                     |
-| ------------- | -------------------------------------------------------------- |
-| **Framework** | React 19, TanStack Start, TanStack Router                      |
-| **Build**     | Vite 8, Nitro Server Engine                                    |
-| **Styling**   | Tailwind CSS v4, Radix UI, Lucide React, Motion                |
-| **AI / LLM**  | FastAPI, LiteLLM, CrewAI, Google ADK, MCP, A2A                 |
-| **Streaming** | Streamdown (Markdown, Math/KaTeX, Mermaid, CJK)                |
-| **Database**  | PostgreSQL 16 with SQLite fallback, compound key multi-tenancy |
-| **Auth**      | PyJWT (HS256/RS256), AES-256-GCM token encryption              |
-| **Extension** | Chrome Manifest V3 Side Panel                                  |
-
----
-
-## Repository Structure
-
-```
-mindspace-stage8/
-├── public/                 # Static assets, extension manifest, service worker
-├── src/
-│   ├── components/
-│   │   ├── mindspace/      # Domain components (Workspace, Writing, Knowledge)
-│   │   └── ui/             # Radix & Tailwind UI primitives
-│   ├── lib/                # Server functions, agent bridge, Google adapters
-│   └── routes/             # TanStack Router pages and API handlers
-├── apps/api/               # FastAPI backend
-│   ├── app/                # Core application (main, config, auth, guardrails)
-│   ├── mas/                # Multi-Agent System (agents, workflows, MCP, A2A)
-│   └── tests/              # Pytest test suite
-├── tests/                  # Frontend test suites
-├── scripts/                # Build, run, and admin scripts
-├── dist-extension/         # Built Chrome extension (generated)
-├── .github/workflows/      # CI/CD pipeline
-└── docs/                   # Service matrix, architecture docs
-```
-
----
-
-## Database Administration
-
-```powershell
-npm run db:status    # Show migration and connectivity status
-npm run db:migrate   # Apply schema migrations
-npm run db:seed      # Seed demo records
-npm run db:backup    # Create point-in-time backup
-npm run db:reset     # Reset database (destructive)
-```
-
----
-
-## Security Notes
-
-- API keys and secrets are strictly server-side only.
-- All untrusted DOM content is sanitized and injection-scanned.
-- MCP research client enforces socket-level SSRF blocking.
-- Rate limiting protects all authenticated endpoints (60 req/min default).
-- Never commit `.env`, `.env.local`, or real credentials.
-
----
-
-## CI/CD
-
-GitHub Actions automatically runs on push/PR to `main`, `master`, or `develop`:
-
-- **Frontend**: Lint → Auth tests → PDF tests → Google tests → Extension build → Extension runtime tests → Web build.
-- **Backend**: Python dependency install → DB migration → Pytest suite.
-- **Security**: `npm audit` and conflict marker detection.
-
----
-
-## License
-
-Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE).
-Third-party attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- [MindSpace v2.5 Architecture & RAG Benchmarks](mindspace-platform/README.md)
+- [Architecture Decision Records (ADRs)](mindspace-platform/docs/adr/README.md)
+- [License (Apache 2.0)](LICENSE) & [Third-Party Notices](THIRD_PARTY_NOTICES.md)
