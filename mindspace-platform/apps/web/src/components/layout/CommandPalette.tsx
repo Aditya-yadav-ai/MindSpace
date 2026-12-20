@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Activity,
   CalendarClock,
   Download,
   FileText,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { fetchCaptures } from "@/lib/api";
+import { resolveCommandPaletteKeyAction } from "@/lib/palette-keys";
 import { cn } from "@/lib/utils";
 
 interface PaletteItem {
@@ -38,6 +40,8 @@ export function CommandPalette({
   const [search, setSearch] = React.useState("");
   const [activeIndex, setActiveIndex] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = React.useRef<HTMLElement | null>(null);
+  const optionRefs = React.useRef<Record<number, HTMLButtonElement | null>>({});
 
   const capturesQuery = useQuery({
     queryKey: ["palette-captures"],
@@ -45,26 +49,6 @@ export function CommandPalette({
     enabled: open,
     staleTime: 30_000,
   });
-
-  // Global Cmd+K / Ctrl+K listener
-  React.useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        onOpenChange(!open);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onOpenChange]);
-
-  React.useEffect(() => {
-    if (open) {
-      setSearch("");
-      setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 10);
-    }
-  }, [open]);
 
   const items = React.useMemo<PaletteItem[]>(() => {
     const routes: PaletteItem[] = [
@@ -110,6 +94,17 @@ export function CommandPalette({
         onSelect: () => {
           onOpenChange(false);
           router.push("/calendar");
+        },
+      },
+      {
+        id: "route-activity",
+        section: "Routes",
+        label: "Google Services & Agent Activity",
+        hint: "/activity",
+        icon: Activity,
+        onSelect: () => {
+          onOpenChange(false);
+          router.push("/activity");
         },
       },
     ];
@@ -164,30 +159,73 @@ export function CommandPalette({
     );
   }, [capturesQuery.data?.captures, search, router, onOpenChange]);
 
+  // Capture-phase window listener guarantees Cmd+K, Escape, ArrowUp/Down, and Enter work regardless of focus target
+  React.useEffect(() => {
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      const action = resolveCommandPaletteKeyAction({
+        key: e.key,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        open,
+        activeIndex,
+        itemCount: items.length,
+      });
+
+      if (action.type === "noop") return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      if (action.type === "toggle") {
+        onOpenChange(!open);
+      } else if (action.type === "close") {
+        onOpenChange(false);
+      } else if (action.type === "next" || action.type === "prev") {
+        setActiveIndex(action.nextIndex);
+      } else if (action.type === "select") {
+        items[activeIndex]?.onSelect();
+      }
+    };
+
+    window.addEventListener("keydown", onWindowKeyDown, true);
+    return () => window.removeEventListener("keydown", onWindowKeyDown, true);
+  }, [open, activeIndex, items, onOpenChange]);
+
+  // Save/restore focus cleanly and focus search input immediately on open
+  React.useEffect(() => {
+    if (open) {
+      if (document.activeElement instanceof HTMLElement) {
+        previousFocusRef.current = document.activeElement;
+      }
+      setSearch("");
+      setActiveIndex(0);
+      inputRef.current?.focus();
+      const rafId = requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    if (previousFocusRef.current) {
+      previousFocusRef.current.focus?.();
+      previousFocusRef.current = null;
+    }
+    return undefined;
+  }, [open]);
+
   React.useEffect(() => {
     setActiveIndex(0);
   }, [search]);
 
+  React.useEffect(() => {
+    if (!open) return;
+    optionRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
+  }, [open, activeIndex]);
+
   if (!open) return null;
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onOpenChange(false);
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setActiveIndex((prev) => (items.length > 0 ? (prev + 1) % items.length : 0));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setActiveIndex((prev) =>
-        items.length > 0 ? (prev - 1 + items.length) % items.length : 0,
-      );
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      items[activeIndex]?.onSelect();
-    }
-  };
+  const activeItem = items[activeIndex];
 
   return (
     <div
@@ -200,7 +238,6 @@ export function CommandPalette({
         aria-modal="true"
         aria-label="MindSpace Command Palette"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
         className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#E8E4DD] bg-white shadow-2xl"
       >
         <div className="flex items-center gap-2.5 border-b border-[#E8E4DD] px-4 py-3">
@@ -212,7 +249,8 @@ export function CommandPalette({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Jump to routes, saved captures, or actions..."
             aria-label="Command palette search"
-            className="flex-1 bg-transparent text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-none"
+            aria-activedescendant={activeItem ? `palette-opt-${activeItem.id}` : undefined}
+            className="flex-1 bg-transparent text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none"
           />
           <button
             type="button"
@@ -224,7 +262,11 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div className="max-h-80 overflow-y-auto p-2">
+        <div
+          role="listbox"
+          aria-label="Command options"
+          className="max-h-80 overflow-y-auto p-2"
+        >
           {items.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-[#78716C]">
               No matching routes, actions, or saved captures.
@@ -236,7 +278,13 @@ export function CommandPalette({
               return (
                 <button
                   key={item.id}
+                  id={`palette-opt-${item.id}`}
+                  ref={(el) => {
+                    optionRefs.current[idx] = el;
+                  }}
                   type="button"
+                  role="option"
+                  aria-selected={active}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={item.onSelect}
                   className={cn(

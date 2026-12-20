@@ -8,6 +8,7 @@ import {
 } from "../src/lib/calendar-conflicts.ts";
 import { extractCitationIndices, parseCitationSegments } from "../src/lib/citations.ts";
 import { buildMarkdownStudyNote } from "../src/lib/markdown-export.ts";
+import { resolveCommandPaletteKeyAction } from "../src/lib/palette-keys.ts";
 import { safeExternalHref } from "../src/lib/utils.ts";
 
 function makeEvent(id, title, startIso, endIso, status = "scheduled") {
@@ -104,4 +105,62 @@ test("buildMarkdownStudyNote emits YAML frontmatter, synthesized body, and numbe
   assert.ok(md.includes("source_count: 1"));
   assert.ok(md.includes("## Sources"));
   assert.ok(md.includes("1. **pgvector HNSW Guide** (neon.tech) — [https://neon.tech/docs/pgvector](https://neon.tech/docs/pgvector)"));
+});
+
+test("resolveCommandPaletteKeyAction closes on Escape and navigates/selects deterministically", () => {
+  assert.deepEqual(
+    resolveCommandPaletteKeyAction({
+      key: "k",
+      ctrlKey: true,
+      open: false,
+      activeIndex: 0,
+      itemCount: 5,
+    }),
+    { type: "toggle" },
+  );
+  assert.deepEqual(
+    resolveCommandPaletteKeyAction({
+      key: "Escape",
+      open: true,
+      activeIndex: 2,
+      itemCount: 5,
+    }),
+    { type: "close" },
+  );
+  assert.deepEqual(
+    resolveCommandPaletteKeyAction({
+      key: "ArrowDown",
+      open: true,
+      activeIndex: 4,
+      itemCount: 5,
+    }),
+    { type: "next", nextIndex: 0 },
+  );
+  assert.deepEqual(
+    resolveCommandPaletteKeyAction({
+      key: "ArrowUp",
+      open: true,
+      activeIndex: 0,
+      itemCount: 5,
+    }),
+    { type: "prev", nextIndex: 4 },
+  );
+  assert.deepEqual(
+    resolveCommandPaletteKeyAction({
+      key: "Enter",
+      open: true,
+      activeIndex: 1,
+      itemCount: 5,
+    }),
+    { type: "select" },
+  );
+  assert.deepEqual(
+    resolveCommandPaletteKeyAction({
+      key: "Escape",
+      open: false,
+      activeIndex: 0,
+      itemCount: 5,
+    }),
+    { type: "noop" },
+  );
 });

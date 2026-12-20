@@ -27,17 +27,46 @@ function renderTextWithTimestamps(
   );
 }
 
+function renderInlineTokens(text: string, onSeekVideo?: (seconds: number) => void) {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g);
+  return tokens.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {renderTextWithTimestamps(part.slice(2, -2), onSeekVideo)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-indigo-200"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    const linkMatch = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(part);
+    if (linkMatch) {
+      return (
+        <a
+          key={idx}
+          href={linkMatch[2]}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="font-medium text-indigo-300 underline decoration-indigo-400/50 underline-offset-2 hover:text-indigo-200"
+        >
+          {linkMatch[1]}
+        </a>
+      );
+    }
+    return <span key={idx}>{renderTextWithTimestamps(part, onSeekVideo)}</span>;
+  });
+}
+
 function renderInlineRichText(text: string, onSeekVideo?: (seconds: number) => void) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) =>
-    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-      <strong key={idx} className="font-semibold text-white">
-        {renderTextWithTimestamps(part.slice(2, -2), onSeekVideo)}
-      </strong>
-    ) : (
-      <span key={idx}>{renderTextWithTimestamps(part, onSeekVideo)}</span>
-    ),
-  );
+  return renderInlineTokens(text, onSeekVideo);
 }
 
 function parseTableRow(line: string): string[] {

@@ -49,14 +49,14 @@ export function CapturesDashboard() {
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (openCapture) {
+        if (openCapture && !document.querySelector('[data-testid="command-palette"]')) {
           e.preventDefault();
           setOpenCapture(null);
         }
         return;
       }
 
-      if (isTypingElement(e.target)) return;
+      if (isTypingElement(e.target) || document.querySelector('[role="dialog"]')) return;
       if (captures.length === 0) return;
 
       if (e.key === "j" || e.key === "J") {
@@ -205,6 +205,7 @@ export function CapturesDashboard() {
         <div
           role="dialog"
           aria-modal="true"
+          aria-label={openCapture.title}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-xs"
           onClick={() => setOpenCapture(null)}
         >

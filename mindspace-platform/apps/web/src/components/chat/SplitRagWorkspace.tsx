@@ -84,6 +84,7 @@ export function SplitRagWorkspace({
   const [selectedIndex, setSelectedIndex] = React.useState<number | null>(1);
   const [hasActiveResult, setHasActiveResult] = React.useState(true);
   const evidenceRefs = React.useRef<Record<number, HTMLDivElement | null>>({});
+  const initialSearchDoneRef = React.useRef(false);
 
   const capturesQuery = useQuery({
     queryKey: ["starter-captures"],
@@ -127,16 +128,18 @@ export function SplitRagWorkspace({
       typeof window !== "undefined"
         ? new URLSearchParams(window.location.search).get("captureId")
         : null;
-    if (captureId && capturesQuery.data?.captures) {
+    if (captureId && capturesQuery.data?.captures && !initialSearchDoneRef.current) {
       const targetCap = capturesQuery.data.captures.find((c) => c.id === captureId);
       if (targetCap) {
+        initialSearchDoneRef.current = true;
         const q = `Summarize key concepts and takeaways from ${targetCap.title}`;
         setQuery(q);
         ragMutation.mutate(q);
         return;
       }
     }
-    if (!captureId) {
+    if (!captureId && !initialSearchDoneRef.current) {
+      initialSearchDoneRef.current = true;
       ragMutation.mutate(initialQuery);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -132,9 +132,17 @@ export default function ActivityAndGooglePage() {
                   </span>
                 </div>
                 <p>
-                  {googleStatus?.configured === false
-                    ? "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in mindspace-platform/.env to enable real Gmail draft creation."
-                    : "Sign in with Google (`gmail.compose`) so MindSpace can save drafts directly to Gmail."}
+                  {googleStatus?.configured === false ? (
+                    <>
+                      Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in{" "}
+                      <code>mindspace-platform/.env</code> to enable real Gmail draft creation.
+                    </>
+                  ) : (
+                    <>
+                      Sign in with Google (<code>gmail.compose</code>) so MindSpace can save drafts
+                      directly to Gmail.
+                    </>
+                  )}
                 </p>
                 <button
                   type="button"
@@ -208,7 +216,7 @@ export default function ActivityAndGooglePage() {
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-indigo-600" />
               <h2 className="text-base font-semibold text-[#1C1917]">
-                Agent Activity & Audit Trail (`audit_trail.jsonl`)
+                Agent Activity & Audit Trail (<code>audit_trail.jsonl</code>)
               </h2>
             </div>
 

@@ -864,6 +864,7 @@ export function ShadowOverlay({
             <button
               type="button"
               data-testid="google-services-toggle"
+              aria-expanded={activeDrawer === "google"}
               onClick={() => setActiveDrawer((d) => (d === "google" ? "none" : "google"))}
               aria-label="Google Services and Gmail"
               title="Google Services (Gmail Drafts & OAuth)"
@@ -879,6 +880,7 @@ export function ShadowOverlay({
             <button
               type="button"
               data-testid="agent-audit-toggle"
+              aria-expanded={activeDrawer === "audit"}
               onClick={() => setActiveDrawer((d) => (d === "audit" ? "none" : "audit"))}
               aria-label="Agent Activity and Audit Logs"
               title="Agent Activity & Audit Trail"
